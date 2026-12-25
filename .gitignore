@@ -1,0 +1,6 @@
+# Серверная функция и архивы остаются локально (в GitHub Pages уходит только фронтенд)
+backend/
+node_modules/
+*.zip
+.DS_Store
+Thumbs.db

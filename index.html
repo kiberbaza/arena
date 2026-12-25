@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KiberБАЗА | Арена - Игровой портал для урока</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png">
+  <!-- Синхронный Anti-FOUC скрипт темы до загрузки стилей -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('kiberarena_theme');
+        var theme = (saved === 'light' || saved === 'dark') ? saved : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Onest:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=11">
+</head>
+<body>
+  <!-- Фоновые GPU-эффекты киберарены (сетка, неон-сферы, искры и праздничный снегопад) -->
+  <div class="arena-bg-fx" aria-hidden="true">
+    <div class="arena-grid-floor"></div>
+    <div class="arena-orb arena-orb-cyan"></div>
+    <div class="arena-orb arena-orb-purple"></div>
+    <div class="arena-orb arena-orb-gold"></div>
+    <canvas id="snow-canvas" class="snow-canvas"></canvas>
+    <div class="arena-sparks">
+      <span style="--x:8%;--d:11s;--dl:-2s;--s:4px;--c:#06B6D4"></span>
+      <span style="--x:18%;--d:14s;--dl:-7s;--s:3px;--c:#FACC15"></span>
+      <span style="--x:29%;--d:12s;--dl:-4s;--s:5px;--c:#A855F7"></span>
+      <span style="--x:42%;--d:15s;--dl:-9s;--s:3px;--c:#22D3EE"></span>
+      <span style="--x:55%;--d:10s;--dl:-1s;--s:4px;--c:#EC4899"></span>
+      <span style="--x:67%;--d:13s;--dl:-6s;--s:5px;--c:#06B6D4"></span>
+      <span style="--x:79%;--d:11s;--dl:-3s;--s:3px;--c:#FACC15"></span>
+      <span style="--x:91%;--d:16s;--dl:-8s;--s:4px;--c:#A855F7"></span>
+    </div>
+  </div>
+  <div id="app" class="app-shell">
+    <!-- ==================== 1. ГЛОБАЛЬНАЯ LIVE-ЛЕНТА ==================== -->
+    <section class="live-bar" aria-label="Живая лента выпадений">
+      <div class="live-controls">
+        <div class="live-status-row">
+          <span class="live-pill">
+            <span class="live-dot" aria-hidden="true"></span>
+            LIVE
+          </span>
+          <span class="live-online mono" id="live-online-count" title="Активные классы и вкладки">Онлайн: 1</span>
+        </div>
+        <div class="live-filters" role="tablist" aria-label="Фильтр ленты">
+          <button type="button" class="live-filter-btn active" data-live-filter="all">Все</button>
+          <button type="button" class="live-filter-btn" data-live-filter="top">Топ</button>
+          <button type="button" class="live-filter-btn" data-live-filter="class">Класс</button>
+        </div>
+      </div>
+      <div class="live-track-wrap">
+        <div class="live-track" id="live-track"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. ИГРОВАЯ ШАПКА (60px) ==================== -->
+    <header class="portal-header">
+      <!-- Новогодняя неоновая гирлянда вдоль шапки -->
+      <div class="holiday-garland" aria-hidden="true">
+        <span class="g-bulb" style="--bc:#38BDF8;--bd:0s"></span>
+        <span class="g-bulb" style="--bc:#FACC15;--bd:0.4s"></span>
+        <span class="g-bulb" style="--bc:#F43F5E;--bd:0.9s"></span>
+        <span class="g-bulb" style="--bc:#34D399;--bd:1.3s"></span>
+        <span class="g-bulb" style="--bc:#A855F7;--bd:0.2s"></span>
+        <span class="g-bulb" style="--bc:#FACC15;--bd:0.7s"></span>
+        <span class="g-bulb" style="--bc:#38BDF8;--bd:1.1s"></span>
+        <span class="g-bulb" style="--bc:#F43F5E;--bd:0.5s"></span>
+        <span class="g-bulb" style="--bc:#34D399;--bd:1.5s"></span>
+        <span class="g-bulb" style="--bc:#FACC15;--bd:0.3s"></span>
+        <span class="g-bulb" style="--bc:#A855F7;--bd:0.8s"></span>
+        <span class="g-bulb" style="--bc:#38BDF8;--bd:1.2s"></span>
+        <span class="g-bulb" style="--bc:#F43F5E;--bd:0.6s"></span>
+        <span class="g-bulb" style="--bc:#FACC15;--bd:1.0s"></span>
+        <span class="g-bulb" style="--bc:#34D399;--bd:0.1s"></span>
+        <span class="g-bulb" style="--bc:#38BDF8;--bd:1.4s"></span>
+      </div>
+      <div class="header-left">
+        <div class="brand-plaque has-santa-hat" id="brand-plaque">
+          <span class="santa-hat-peek" aria-hidden="true">
+            <svg viewBox="0 0 64 52" fill="none">
+              <path d="M12 40C15 20 27 8 42 7C49 6.5 55 11 56 17C50 14 44 16 42 22C39 30 43 37 46 40H12Z" fill="#EF4444"/>
+              <path d="M18 39C20 23 30 13 42 11C45 10.5 48 11.5 50 13C44 13 39 17 37 23C35 30 37 36 39 39H18Z" fill="#DC2626"/>
+              <circle cx="55" cy="17" r="6" fill="#F8FAFC"/>
+              <rect x="8" y="36" width="42" height="10" rx="5" fill="#F8FAFC"/>
+            </svg>
+          </span>
+          <span class="brand-festive-flake" aria-hidden="true">&#10052;</span>
+          <span class="brand-logo-slot" id="brand-logo-slot"></span>
+        </div>
+      </div>
+
+      <nav class="header-tabs" role="tablist" aria-label="Игровые режимы">
+        <button type="button" class="nav-tab" data-tab="classroom" role="tab" aria-selected="false" hidden>
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="2"/>
+            <path d="M3 19C3 15.8 5.6 13.8 9 13.8C12.4 13.8 15 15.8 15 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M17 8V14M14 11H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>Класс и выдача</span>
+        </button>
+        <button type="button" class="nav-tab active" data-tab="wheel" role="tab" aria-selected="true">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+            <circle cx="12" cy="12" r="2.5" fill="currentColor"/>
+            <path d="M12 3V9.5M19.8 7.5L14.2 10.7M19.8 16.5L14.2 13.3M12 21V14.5M4.2 16.5L9.8 13.3M4.2 7.5L9.8 10.7" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+          <span>Барабан</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="cases" role="tab" aria-selected="false">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="7" width="18" height="13" rx="3" stroke="currentColor" stroke-width="2"/>
+            <path d="M8 7V5C8 3.9 8.9 3 10 3H14C15.1 3 16 3.9 16 5V7" stroke="currentColor" stroke-width="2"/>
+            <path d="M3 12H21" stroke="currentColor" stroke-width="2"/>
+            <rect x="10" y="10" width="4" height="4" rx="1" fill="currentColor"/>
+          </svg>
+          <span>Кейсы</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="teams" role="tab" aria-selected="false">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M14.5 4L20 9.5L11.5 18L6 12.5L14.5 4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M6 12.5L4 20L11.5 18" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M4 5L9 10M19 19L15 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>Сражения</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="challenges" role="tab" aria-selected="false">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M13 2L4 14H12L11 22L20 10H12L13 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+          <span>Контракты</span>
+        </button>
+      </nav>
+
+      <div class="header-right">
+        <button type="button" class="hdr-btn hdr-group-btn" id="btn-open-groups" title="Выбор группы и присутствующих">
+          <svg class="hdr-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="7.5" cy="6.5" r="3" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M2.5 16C2.5 13.2 4.7 11.5 7.5 11.5C10.3 11.5 12.5 13.2 12.5 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="14" cy="7.5" r="2.2" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M13.5 11.8C15.5 12 17.5 13.3 17.5 15.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span id="hdr-group-label" class="hdr-group-text">Группа</span>
+          <span id="hdr-group-count" class="hdr-badge mono">0/0</span>
+        </button>
+
+        <button type="button" class="hdr-btn" id="btn-open-history" title="История урока и итоги киберонов">
+          <svg class="hdr-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 5V10L13.5 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.8"/>
+          </svg>
+          <span class="hdr-btn-label">История</span>
+        </button>
+
+        <button type="button" class="hdr-btn" id="btn-start-tour" title="Открыть интерактивный гайд по Арене">
+          <svg class="hdr-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M8.2 7.8C8.4 6.7 9.2 6.2 10.2 6.2C11.4 6.2 12.1 6.9 12.1 7.9C12.1 8.8 11.5 9.3 10.7 9.8C10.1 10.2 10 10.6 10 11.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="10" cy="13.8" r="1" fill="currentColor"/>
+          </svg>
+          <span class="hdr-btn-label">Гайд</span>
+        </button>
+
+        <div class="sound-control-wrap">
+          <button type="button" class="hdr-btn hdr-icon-btn" id="btn-sound-toggle" title="Звук (M) - правый клик или стрелка для громкости" aria-label="Переключить звук">
+            <svg class="hdr-icon icon-sound-on" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M3 8H6.5L11 4V16L6.5 12H3V8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M14 7.5C15 8.5 15 11.5 14 12.5M16.2 5.3C18.2 7.5 18.2 12.5 16.2 14.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <svg class="hdr-icon icon-sound-off" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M3 8H6.5L11 4V16L6.5 12H3V8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M14 8L18 12M18 8L14 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button type="button" class="hdr-btn hdr-caret-btn" id="btn-volume-popover" title="Настроить громкость" aria-label="Громкость">
+            <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <div class="popover-menu volume-popover" id="volume-popover" hidden>
+            <div class="volume-row">
+              <span>Громкость</span>
+              <span class="mono" id="volume-value">70%</span>
+            </div>
+            <input type="range" id="volume-slider" min="0" max="100" value="70" aria-label="Громкость звука">
+          </div>
+        </div>
+
+        <button type="button" class="hdr-btn hdr-icon-btn" id="btn-theme-toggle" title="Сменить тему оформления" aria-label="Сменить тему">
+          <svg class="hdr-icon icon-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M10 2.5V4.2M10 15.8V17.5M2.5 10H4.2M15.8 10H17.5M4.7 4.7L5.9 5.9M14.1 14.1L15.3 15.3M15.3 4.7L14.1 5.9M5.9 14.1L4.7 15.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <svg class="hdr-icon icon-moon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M16.5 11.8A6.5 6.5 0 0 1 8.2 3.5A6.7 6.7 0 1 0 16.5 11.8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button type="button" class="btn-projector-hdr" id="btn-projector-mode" title="Режим проектора (F)">
+          <svg class="hdr-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3 7V4H6M14 4H17V7M17 13V16H14M6 16H3V13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Проектор</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== 2B. ПАНЕЛЬ КОМНАТЫ ТЬЮТОРА (ТОЛЬКО role=tutor) ==================== -->
+    <section class="tutor-room-bar" id="tutor-room-bar" hidden aria-label="Управление комнатой урока">
+      <div class="tutor-bar-left">
+        <span class="tutor-name-pill" id="tutor-bar-name">Тьютор</span>
+        <button type="button" class="btn-ghost-sm" id="btn-tutor-edit-profile">Профиль</button>
+        <span class="room-reconnect-pill" hidden>Переподключение...</span>
+      </div>
+      <div class="tutor-bar-create" id="tutor-bar-create">
+        <select id="tutor-preset-group-select" class="ui-select ui-select-sm" aria-label="Прикрепить список группы для входа кнопкой"></select>
+        <button type="button" class="btn-cta btn-cta-yellow btn-bar-sm" id="btn-tutor-create-room">Создать комнату урока</button>
+      </div>
+      <div class="tutor-bar-active" id="tutor-bar-active" hidden>
+        <span class="demo-mode-pill" id="tutor-demo-badge" hidden>Локальный тест (без облака)</span>
+        <button type="button" class="tutor-code-btn mono" id="btn-tutor-show-code" title="Показать код крупно на доску">КОД: 0000</button>
+        <span class="tutor-players-pill mono" id="tutor-room-players-count">В классе: 0</span>
+        <button type="button" class="btn-secondary btn-sm btn-demo-student" id="btn-tutor-spawn-student" hidden>+ Тест-ученик</button>
+        <button type="button" class="btn-secondary btn-sm" id="btn-tutor-open-projector">Экран проектора</button>
+        <button type="button" class="btn-secondary btn-sm" id="btn-tutor-pause">Пауза урока</button>
+        <button type="button" class="btn-danger-ghost btn-sm" id="btn-tutor-close-room">Закрыть комнату</button>
+      </div>
+    </section>
+
+    <!-- ==================== 2C. ЭКРАН ВХОДА В КОМНАТУ (ПРИ ОНЛАЙН-API) ==================== -->
+    <section class="entry-shell" id="entry-shell" hidden aria-label="Вход в комнату урока">
+      <div class="entry-top-bar">
+        <button type="button" class="btn-secondary btn-sm" id="btn-entry-local">Локальный режим (1 ПК)</button>
+        <button type="button" class="btn-cta btn-cta-yellow btn-bar-sm" id="btn-entry-tutor">Я тьютор</button>
+      </div>
+      <div class="entry-center-wrap">
+        <div class="entry-card">
+          <div class="entry-brand">
+            <img src="assets/brand/logo.png" alt="KiberБАЗА | Арена" onerror="window.KiberArena.handleAssetError(this)" data-fallback-kind="logo" data-fallback-key="logo">
+          </div>
+          <h1 class="entry-title">Вход в комнату урока</h1>
+          <p class="entry-sub">Введи 4 цифры кода с проектора, чтобы получать кейсы и играть вместе с классом</p>
+
+          <label class="entry-field-label" for="entry-room-code">Код комнаты</label>
+          <input type="text" id="entry-room-code" class="entry-code-input mono" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off">
+          <div class="entry-room-status" id="entry-room-status" hidden></div>
+
+          <div class="entry-presets-wrap" id="entry-presets-wrap" hidden>
+            <div class="entry-field-label">Нажми на свое имя:</div>
+            <div class="entry-presets-list" id="entry-presets-list"></div>
+          </div>
+
+          <div class="entry-manual-wrap" id="entry-manual-name-wrap">
+            <label class="entry-field-label" for="entry-student-name">Твое имя</label>
+            <input type="text" id="entry-student-name" class="ui-input entry-name-input" maxlength="20" placeholder="Например, Артем" autocomplete="off">
+          </div>
+
+          <button type="button" class="btn-cta btn-cta-orange btn-cta-xl entry-join-cta" id="btn-entry-join">
+            ВОЙТИ В АРЕНУ
+          </button>
+
+          <div class="entry-resume-wrap" id="entry-resume-wrap" hidden>
+            <button type="button" class="btn-secondary" id="btn-entry-resume">Вернуться в комнату</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2D. ЭКРАН УЧЕНИКА (role=student) ==================== -->
+    <section class="student-shell" id="student-shell" hidden aria-label="Кабинет ученика">
+      <header class="student-header">
+        <div class="student-header-left">
+          <div class="brand-plaque student-brand-mini has-santa-hat">
+            <span class="santa-hat-peek" aria-hidden="true">
+              <svg viewBox="0 0 64 52" fill="none">
+                <path d="M12 40C15 20 27 8 42 7C49 6.5 55 11 56 17C50 14 44 16 42 22C39 30 43 37 46 40H12Z" fill="#EF4444"/>
+                <path d="M18 39C20 23 30 13 42 11C45 10.5 48 11.5 50 13C44 13 39 17 37 23C35 30 37 36 39 39H18Z" fill="#DC2626"/>
+                <circle cx="55" cy="17" r="6" fill="#F8FAFC"/>
+                <rect x="8" y="36" width="42" height="10" rx="5" fill="#F8FAFC"/>
+              </svg>
+            </span>
+            <span class="brand-logo-slot" id="student-logo-slot"></span>
+          </div>
+          <span class="student-room-pill mono" id="student-room-badge">Комната 0000</span>
+          <span class="student-name-pill" id="student-name-badge">Ученик</span>
+          <span class="room-reconnect-pill" hidden>Переподключение...</span>
+        </div>
+        <nav class="student-tabs" role="tablist">
+          <button type="button" class="student-tab-btn active" data-student-tab="cases">
+            Мои кейсы <span class="student-grants-badge mono" id="student-grants-count" hidden>0</span>
+          </button>
+          <button type="button" class="student-tab-btn" data-student-tab="rewards">Мои награды</button>
+          <button type="button" class="student-tab-btn" data-student-tab="team">Моя команда</button>
+        </nav>
+        <div class="student-header-right">
+          <button type="button" class="btn-secondary btn-sm" id="btn-student-mute">Звук</button>
+          <button type="button" class="btn-danger-ghost btn-sm" id="btn-student-leave">Выйти</button>
+        </div>
+      </header>
+
+      <div class="student-content">
+        <div class="student-tab-panel" data-student-panel="cases">
+          <div class="student-grants-banner" id="student-grants-banner" aria-hidden="true">
+            <div class="student-grants-banner-inner">
+              <div class="student-grants-banner-box">
+                <div class="grants-banner-head">
+                  <span class="grants-spark">&#10022;</span>
+                  <h2 id="student-grants-title">Тебе прилетел кейс!</h2>
+                </div>
+                <div class="student-grants-list" id="student-grants-list"></div>
+              </div>
+            </div>
+          </div>
+          <div id="student-cases-mount" class="student-cases-mount"></div>
+        </div>
+
+        <div class="student-tab-panel" data-student-panel="rewards" hidden>
+          <div class="student-nick-panel" id="student-nick-panel" hidden>
+            <div class="nick-panel-head">
+              <strong>Открыта смена ника на Арене!</strong>
+              <span>Впиши игровое прозвище - оно появится на проекторе и в LIVE-ленте</span>
+            </div>
+            <div class="nick-panel-form">
+              <input type="text" id="student-nick-input" class="ui-input" maxlength="20" placeholder="Твой крутой ник">
+              <button type="button" class="btn-cta btn-cta-yellow btn-bar-sm" id="btn-student-save-nick">Сохранить</button>
+            </div>
+          </div>
+          <h2 class="student-sec-title">Мои награды за урок</h2>
+          <div class="student-rewards-list" id="student-rewards-list"></div>
+        </div>
+
+        <div class="student-tab-panel" data-student-panel="team" hidden>
+          <div class="student-team-layout">
+            <div>
+              <h2 class="student-sec-title">Моя команда</h2>
+              <div id="student-team-box"></div>
+            </div>
+            <div>
+              <h2 class="student-sec-title">Активный контракт класса</h2>
+              <div id="student-challenge-box"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Оверлей паузы урока -->
+      <div class="student-pause-overlay" id="student-pause-overlay" hidden>
+        <div class="pause-modal-card">
+          <div class="pause-kicker">ПАУЗА УРОКА</div>
+          <h2>Урок идет - внимание на тьютора</h2>
+          <p>Когда тьютор снимет паузу, ты снова сможешь открывать кейсы</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2E. ЭКРАН ПРОЕКТОРА КОМНАТЫ (role=projector) ==================== -->
+    <section class="projector-shell" id="projector-shell" hidden aria-label="Экран проектора комнаты">
+      <div class="proj-top-bar">
+        <div class="proj-brand-wrap">
+          <img src="assets/brand/logo.png" alt="KiberБАЗА | Арена" onerror="window.KiberArena.handleAssetError(this)" data-fallback-kind="logo" data-fallback-key="logo">
+        </div>
+        <div class="proj-code-cluster">
+          <span class="proj-code-label">КОД КОМНАТЫ:</span>
+          <strong class="proj-code-value mono" id="proj-room-code">0000</strong>
+          <span class="proj-join-hint mono" id="proj-join-url"></span>
+        </div>
+        <div class="proj-right-cluster">
+          <span class="proj-count-pill mono" id="proj-players-count">В классе: 0</span>
+          <span class="room-reconnect-pill" hidden>Переподключение...</span>
+          <button type="button" class="btn-secondary btn-sm" id="btn-proj-mute">Звук</button>
+        </div>
+      </div>
+
+      <div class="proj-stage-main" id="proj-stage-main"></div>
+
+      <!-- 5-секундный перехват дропа (Spotlight) -->
+      <div class="proj-spotlight-overlay" id="proj-spotlight-overlay" hidden>
+        <canvas id="proj-confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+        <div class="proj-spotlight-card" id="proj-spotlight-card" data-rarity="LEGENDARY">
+          <div class="win-rays" aria-hidden="true"></div>
+          <div class="win-rarity-tag" id="proj-spot-rarity">ЛЕГЕНДАРКА</div>
+          <div class="proj-spot-who" id="proj-spot-who">Артем выбил приз!</div>
+          <div class="proj-spot-visual" id="proj-spot-visual"></div>
+          <div class="proj-spot-title" id="proj-spot-title">Джекпот +100 киберонов</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. ПОЛОСА СТАТИСТИКИ УРОКА ==================== -->
+    <section class="stats-strip" aria-label="Статистика текущего урока">
+      <div class="stat-tile">
+        <div class="stat-label">В классе</div>
+        <div class="stat-value mono" id="stat-attendance">0 / 0</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Открыто кейсов</div>
+        <div class="stat-value mono" id="stat-cases-opened">0</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Выдано киберонов</div>
+        <div class="stat-value mono stat-gold" id="stat-kiberons">0</div>
+      </div>
+      <div class="stat-tile stat-tile-action" id="stat-legendary-tile" title="Настроить кейсы и лимит Легендарки">
+        <div class="stat-label">Легендарка</div>
+        <div class="stat-value mono stat-legendary" id="stat-legendary">1 / 1</div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. ОСНОВНАЯ ИГРОВАЯ СЦЕНА ==================== -->
+    <main class="arena-main">
+      <!-- ВКЛАДКА 0 (ТЬЮТОР): КЛАСС И ВЫДАЧА -->
+      <section class="mode-panel" id="panel-classroom" data-panel="classroom">
+        <div class="classroom-no-room" id="classroom-no-room">
+          <h2>Создай комнату урока для класса</h2>
+          <p>Ученики войдут со своих ноутбуков по 4-значному коду без паролей, а ты сможешь выдавать им кейсы в 1 клик и выводить дропы на проектор.</p>
+          <button type="button" class="btn-cta btn-cta-yellow btn-cta-xl" id="btn-classroom-create-now">
+            СОЗДАТЬ КОМНАТУ УРОКА
+          </button>
+        </div>
+
+        <div class="classroom-active-body" id="classroom-active-body" hidden>
+          <div class="classroom-bulk-bar">
+            <div class="bulk-left">
+              <select id="classroom-bulk-case-select" class="ui-select ui-select-sm" aria-label="Тип кейса для массовой выдачи">
+                <option value="basic">Базовый кейс</option>
+                <option value="gold">Золотой кейс</option>
+                <option value="team">Командный кейс</option>
+                <option value="boss">Босс-кейс</option>
+              </select>
+              <button type="button" class="btn-cta btn-cta-orange btn-bar-sm" id="btn-classroom-grant-all">Выдать всем по кейсу</button>
+            </div>
+            <div class="bulk-right">
+              <label class="switch-control">
+                <input type="checkbox" id="chk-use-room-roster" checked>
+                <span class="switch-track"></span>
+                <span class="switch-label">Брать класс комнаты в Барабан и Сражения</span>
+              </label>
+              <span class="classroom-live-pill is-local" id="classroom-live-status">Локальная комната</span>
+              <span class="legendary-pill mono" id="classroom-legendary-pill">Легендарка: 1/1</span>
+              <button type="button" class="btn-ghost-sm" id="btn-classroom-reset-leg">Сбросить лимит</button>
+            </div>
+          </div>
+
+          <div class="classroom-columns">
+            <div class="classroom-col">
+              <div class="classroom-col-head">Подключенные ученики</div>
+              <div class="classroom-players-list" id="classroom-players-list"></div>
+            </div>
+            <div class="classroom-col">
+              <div class="classroom-col-head">Журнал выдачи (серверный античит)</div>
+              <div class="classroom-drops-log" id="classroom-drops-log"></div>
+              <div class="classroom-col-head" style="margin-top:14px">Итого киберонов за урок</div>
+              <div class="summary-table-wrap" id="classroom-kiberons-summary"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 1: БАРАБАН -->
+      <section class="mode-panel active" id="panel-wheel" data-panel="wheel">
+        <div class="wheel-arena-grid">
+          <div class="wheel-stage" id="wheel-stage">
+            <div class="wheel-spotlight wheel-spotlight-l" aria-hidden="true"></div>
+            <div class="wheel-spotlight wheel-spotlight-r" aria-hidden="true"></div>
+            <div class="wheel-hud-ring wheel-hud-ring-outer" aria-hidden="true"></div>
+            <div class="wheel-hud-ring wheel-hud-ring-inner" aria-hidden="true"></div>
+            <div class="wheel-ambient-glow" aria-hidden="true"></div>
+
+            <div class="wheel-live-ticker" id="wheel-live-ticker">
+              <span class="ticker-dot" aria-hidden="true"></span>
+              <span class="ticker-label">ПОД СТРЕЛКОЙ:</span>
+              <strong class="ticker-name" id="wheel-ticker-name">Готов к запуску</strong>
+            </div>
+
+            <canvas id="wheel-canvas" aria-label="Колесо выбора учеников"></canvas>
+            <canvas id="wheel-fx-canvas" class="wheel-fx-canvas" aria-hidden="true"></canvas>
+
+            <!-- Оверлей победителя барабана -->
+            <div class="stage-overlay" id="wheel-winner-overlay" hidden>
+              <div class="winner-modal wheel-winner-card">
+                <div class="win-rays" aria-hidden="true"></div>
+                <div class="win-rays win-rays-reverse" aria-hidden="true"></div>
+                <div class="win-shockwave" aria-hidden="true"></div>
+                <div class="win-holo-foil" aria-hidden="true"></div>
+                <div class="winner-kicker">ПОБЕДИТЕЛЬ БАРАБАНА</div>
+                <div class="winner-big-name" id="wheel-winner-name">Артем</div>
+                <div class="winner-actions">
+                  <button type="button" class="btn-cta btn-cta-yellow" id="btn-wheel-open-case">
+                    Открыть кейс для <span id="wheel-winner-btn-name">Артем</span>
+                  </button>
+                  <button type="button" class="btn-secondary" id="btn-wheel-spin-again">Крутить еще</button>
+                </div>
+                <div class="wheel-room-send-wrap" id="wheel-room-send-wrap" hidden>
+                  <select id="wheel-send-case-select" class="ui-select ui-select-sm" aria-label="Тип кейса для отправки">
+                    <option value="basic">Базовый</option>
+                    <option value="gold">Золотой</option>
+                    <option value="team">Командный</option>
+                    <option value="boss">Босс-кейс</option>
+                  </select>
+                  <button type="button" class="btn-cta btn-cta-orange btn-bar-sm" id="btn-wheel-send-grant">
+                    Отправить кейс ученику <span id="wheel-send-btn-name">Артем</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="wheel-sidebar">
+            <div class="wheel-deck-card">
+              <button type="button" class="btn-cta btn-cta-yellow btn-cta-xl wheel-spin-cta" id="btn-spin-wheel">
+                КРУТИТЬ БАРАБАН
+              </button>
+              <div class="wheel-options-stack">
+                <label class="switch-control">
+                  <input type="checkbox" id="chk-wheel-exclude" checked>
+                  <span class="switch-track"></span>
+                  <span class="switch-label">Исключать выпавших</span>
+                </label>
+                <div class="wheel-meta-row">
+                  <span class="wheel-remaining-pill mono" id="wheel-remaining-badge">Осталось: 10 / 10</span>
+                  <button type="button" class="btn-ghost-sm" id="btn-wheel-reset">Сбросить круг</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="wheel-roster-card">
+              <div class="wheel-card-head">
+                <span>Участники в круге</span>
+                <span class="wheel-card-hint">клик - вкл/выкл</span>
+              </div>
+              <div class="wheel-roster-chips" id="wheel-roster-chips"></div>
+            </div>
+
+            <div class="wheel-recent-card">
+              <div class="wheel-card-head">
+                <span>Последние выпавшие</span>
+              </div>
+              <div class="wheel-recent-list" id="wheel-recent-list"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 2: КЕЙСЫ -->
+      <section class="mode-panel" id="panel-cases" data-panel="cases">
+        <!-- Витрина 4 кейсов -->
+        <div class="cases-showcase-view" id="cases-showcase-view">
+          <div class="section-head-row">
+            <div>
+              <h1 class="stage-title">Витрина кейсов</h1>
+              <p class="stage-subtitle">Выбери кейс для награждения ученика или команды - шансы честные, Легендарка под контролем лимита</p>
+            </div>
+            <button type="button" class="btn-secondary" id="btn-open-cases-drawer-top">
+              Настроить кейсы и шансы
+            </button>
+          </div>
+          <div class="cases-grid" id="cases-showcase-grid"></div>
+        </div>
+
+        <!-- Экран открытия выбранного кейса -->
+        <div class="case-open-view" id="case-open-view" hidden>
+          <div class="case-context-bar">
+            <button type="button" class="btn-secondary btn-sm" id="btn-back-to-showcase">
+              &larr; Назад к витрине
+            </button>
+            <div class="case-active-title">
+              <span class="case-mini-badge" id="open-case-badge">УРОК</span>
+              <span class="case-open-name" id="open-case-name">Базовый кейс</span>
+            </div>
+            <div class="case-context-right">
+              <label class="recipient-picker">
+                <span class="recipient-label">Получатель:</span>
+                <select id="case-recipient-select" aria-label="Выбор ученика для кейса"></select>
+              </label>
+              <span class="legendary-pill mono" id="open-case-legendary-badge">Легендарка: 1/1</span>
+              <button type="button" class="btn-secondary btn-sm" id="btn-open-cases-drawer">Настроить кейс</button>
+            </div>
+          </div>
+
+          <div class="roulette-stage" id="roulette-stage">
+            <div class="roulette-viewport" id="roulette-viewport">
+              <div class="roulette-pointer-top" aria-hidden="true"></div>
+              <div class="roulette-center-line" aria-hidden="true"></div>
+              <div class="roulette-pointer-bottom" aria-hidden="true"></div>
+              <div class="roulette-fade-left" aria-hidden="true"></div>
+              <div class="roulette-fade-right" aria-hidden="true"></div>
+              <div class="roulette-track" id="roulette-track"></div>
+            </div>
+
+            <div class="roulette-cta-row">
+              <button type="button" class="btn-cta btn-cta-orange btn-cta-xl" id="btn-spin-case">
+                ОТКРЫТЬ КЕЙС
+              </button>
+              <div class="student-viewonly-note" id="student-viewonly-note" hidden>
+                Выдает тьютор - жди уведомление «Тебе прилетел кейс!» сверху
+              </div>
+            </div>
+
+            <!-- Оверлей выигрыша кейса (3D голографическая сцена) -->
+            <div class="stage-overlay case-win-overlay" id="case-win-overlay" hidden>
+              <div class="win-screen-flash" id="win-screen-flash" aria-hidden="true"></div>
+              <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+              <div class="win-3d-scene" id="win-3d-scene">
+                <div class="win-cinematic-banner" id="win-cinematic-banner" hidden>ЛЕГЕНДАРНЫЙ ДРОП!</div>
+                <div class="winner-modal case-win-card" id="case-win-card">
+                  <div class="win-border-spin" aria-hidden="true"></div>
+                  <div class="win-card-inner">
+                    <div class="win-rays" aria-hidden="true"></div>
+                    <div class="win-rays win-rays-reverse" aria-hidden="true"></div>
+                    <div class="win-light-pillar" aria-hidden="true"></div>
+                    <div class="win-holo-foil" aria-hidden="true"></div>
+                    <div class="win-shockwave" aria-hidden="true"></div>
+                    <div class="win-shockwave win-shockwave-2" aria-hidden="true"></div>
+                    <div class="win-shockwave win-shockwave-3" aria-hidden="true"></div>
+
+                    <div class="win-rarity-tag" id="win-rarity-tag">ЛЕГЕНДАРКА</div>
+                    <div class="win-recipient-line" id="win-recipient-line">Получатель: Артем</div>
+
+                    <div class="win-visual-stage" id="win-visual-stage">
+                      <div class="win-gyro-ring win-gyro-ring-1" aria-hidden="true"></div>
+                      <div class="win-gyro-ring win-gyro-ring-2" aria-hidden="true"></div>
+                      <div class="drop-geo-bg drop-geo-lg" aria-hidden="true"></div>
+                      <div class="win-asset-slot" id="win-asset-slot"></div>
+                      <div class="win-portal-pedestal" aria-hidden="true"></div>
+                    </div>
+
+                    <div class="win-item-title" id="win-item-title">Джекпот +100 киберонов</div>
+                    <div class="win-item-desc" id="win-item-desc"></div>
+                    <div class="win-nick-unlock-box" id="win-nick-unlock-box" hidden>
+                      <input type="text" id="win-nick-input" class="ui-input" maxlength="20" placeholder="Впиши свой игровой ник">
+                      <button type="button" class="btn-cta btn-cta-yellow btn-bar-sm" id="btn-win-save-nick">Сохранить ник</button>
+                    </div>
+                    <div class="win-item-sub mono" id="win-item-sub">+100 КИБЕРОНОВ В ИСТОРИЮ УРОКА</div>
+                    <div class="winner-actions">
+                      <button type="button" class="btn-cta btn-cta-yellow" id="btn-win-again">Открыть еще раз</button>
+                      <button type="button" class="btn-secondary" id="btn-win-close">Готово</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Содержимое кейса -->
+          <div class="case-contents-section" id="case-contents-section">
+            <div class="contents-header">
+              <h2>Содержимое кейса</h2>
+              <button type="button" class="btn-ghost-sm" id="btn-toggle-chances" aria-pressed="false">
+                Показать шансы %
+              </button>
+            </div>
+            <div class="contents-grid" id="case-contents-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 3: СРАЖЕНИЯ (КОМАНДЫ) -->
+      <section class="mode-panel" id="panel-teams" data-panel="teams">
+        <div class="teams-toolbar">
+          <div class="teams-formats" role="group" aria-label="Формат команд">
+            <button type="button" class="seg-btn active" data-team-mode="pairs">Пары</button>
+            <button type="button" class="seg-btn" data-team-mode="trios">По 3</button>
+            <button type="button" class="seg-btn" data-team-mode="count">На N команд</button>
+            <div class="team-count-stepper" id="team-count-stepper" hidden>
+              <button type="button" class="step-btn" id="btn-team-n-minus" aria-label="Меньше команд">-</button>
+              <span class="mono step-val" id="team-n-value">2</span>
+              <button type="button" class="step-btn" id="btn-team-n-plus" aria-label="Больше команд">+</button>
+            </div>
+          </div>
+
+          <button type="button" class="btn-cta btn-cta-yellow" id="btn-generate-teams">
+            СОБРАТЬ КОМАНДЫ
+          </button>
+        </div>
+
+        <div class="teams-hint" id="teams-swap-hint">
+          Подсказка: кликни по ученику и затем по любому участнику другой команды, чтобы мгновенно поменять их местами.
+        </div>
+
+        <div class="teams-grid" id="teams-grid"></div>
+      </section>
+
+      <!-- ВКЛАДКА 4: КОНТРАКТЫ (ЧЕЛЛЕНДЖИ И ТАЙМЕР) -->
+      <section class="mode-panel" id="panel-challenges" data-panel="challenges">
+        <div class="challenges-filters-bar">
+          <div class="filter-group" role="group" aria-label="Категория контракта">
+            <button type="button" class="chip-btn active" data-ch-cat="all">Все</button>
+            <button type="button" class="chip-btn" data-ch-cat="warmup">Разминка</button>
+            <button type="button" class="chip-btn" data-ch-cat="idea">Идея проекта</button>
+            <button type="button" class="chip-btn" data-ch-cat="bonus">Бонус-задача</button>
+            <button type="button" class="chip-btn" data-ch-cat="quiz">Квиз</button>
+          </div>
+          <div class="filter-group" role="group" aria-label="Возрастная группа">
+            <button type="button" class="chip-btn active" data-ch-age="all">Все</button>
+            <button type="button" class="chip-btn" data-ch-age="6-9">6-9 лет</button>
+            <button type="button" class="chip-btn" data-ch-age="10-14">10-14 лет</button>
+          </div>
+        </div>
+
+        <div class="challenge-stage">
+          <article class="mission-card" id="mission-card">
+            <div class="mission-meta-row">
+              <span class="mission-cat-badge" id="mission-cat-badge">КОНТРАКТ</span>
+              <span class="mission-age-badge mono" id="mission-age-badge">10-14 лет</span>
+              <span class="mission-reward-badge" id="mission-reward-badge">+15 киберонов</span>
+            </div>
+
+            <h2 class="mission-title" id="mission-title">Нажми «Выдать контракт», чтобы запустить миссию</h2>
+            <p class="mission-desc" id="mission-desc">Выбирай категорию и возраст или жми пробел - система подберет задание и выставит таймер для класса.</p>
+
+            <div class="mission-timer-box" id="mission-timer-box">
+              <div class="timer-top-row">
+                <div class="timer-display mono" id="timer-display">03:00</div>
+                <div class="timer-controls">
+                  <div class="timer-presets">
+                    <button type="button" class="timer-preset-btn" data-timer-min="1">1 мин</button>
+                    <button type="button" class="timer-preset-btn active" data-timer-min="3">3 мин</button>
+                    <button type="button" class="timer-preset-btn" data-timer-min="5">5 мин</button>
+                  </div>
+                  <div class="timer-actions">
+                    <button type="button" class="btn-secondary btn-sm" id="btn-timer-toggle">Старт</button>
+                    <button type="button" class="btn-ghost-sm" id="btn-timer-reset">Сброс</button>
+                  </div>
+                </div>
+              </div>
+              <div class="timer-progress-track" aria-hidden="true">
+                <div class="timer-progress-bar" id="timer-progress-bar" style="width:100%"></div>
+              </div>
+            </div>
+          </article>
+
+          <div class="challenge-cta-row">
+            <button type="button" class="btn-cta btn-cta-orange btn-cta-xl" id="btn-deal-challenge">
+              ВЫДАТЬ КОНТРАКТ
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== 5. ПЛАВАЮЩИЙ ДОК ПРОЕКТОРА ==================== -->
+    <aside class="projector-dock" id="projector-dock" aria-label="Панель проектора">
+      <div class="dock-tabs">
+        <button type="button" class="dock-tab active" data-tab="wheel">1 · Барабан</button>
+        <button type="button" class="dock-tab" data-tab="cases">2 · Кейсы</button>
+        <button type="button" class="dock-tab" data-tab="teams">3 · Сражения</button>
+        <button type="button" class="dock-tab" data-tab="challenges">4 · Контракты</button>
+      </div>
+      <div class="dock-divider"></div>
+      <button type="button" class="dock-group-chip" id="dock-group-btn" title="Открыть группы">
+        <span id="dock-group-name">Группа</span>
+      </button>
+      <button type="button" class="btn-cta btn-cta-yellow dock-action-btn" id="dock-primary-action">
+        ЗАПУСК
+      </button>
+      <button type="button" class="dock-icon-btn" id="dock-mute-btn" title="Звук (M)">Звук</button>
+      <button type="button" class="dock-exit-btn" id="dock-exit-btn" title="Выйти из режима проектора (F / Esc)">Выйти</button>
+    </aside>
+
+    <!-- ==================== 6. ВЫДВИЖНЫЕ ПАНЕЛИ (DRAWERS) ==================== -->
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+
+    <!-- Drawer 1: Группы -->
+    <aside class="drawer" id="drawer-groups" aria-label="Управление группами" hidden>
+      <div class="drawer-header">
+        <h2>Группы и состав урока</h2>
+        <button type="button" class="drawer-close" data-close-drawer aria-label="Закрыть">&times;</button>
+      </div>
+      <div class="drawer-body">
+        <div class="drawer-section">
+          <div class="field-row-between">
+            <label class="field-label" for="group-select">Активная группа</label>
+            <button type="button" class="btn-ghost-sm" id="btn-new-group">+ Новая группа</button>
+          </div>
+          <select id="group-select" class="ui-select"></select>
+
+          <div class="group-meta-edit">
+            <input type="text" id="group-name-input" class="ui-input" placeholder="Название группы (например, Пн 16:00)">
+            <select id="group-age-select" class="ui-select ui-select-sm" aria-label="Возраст группы">
+              <option value="6-9">6-9 лет</option>
+              <option value="10-14">10-14 лет</option>
+            </select>
+            <button type="button" class="btn-secondary btn-sm" id="btn-save-group-meta">Сохранить</button>
+            <button type="button" class="btn-danger-ghost btn-sm" id="btn-delete-group" title="Удалить группу">Удалить</button>
+          </div>
+        </div>
+
+        <div class="drawer-section">
+          <div class="field-row-between">
+            <span class="field-label">Присутствуют на уроке (<span id="drawer-present-count" class="mono">0/0</span>)</span>
+            <div class="inline-actions">
+              <button type="button" class="btn-ghost-sm" id="btn-check-all">Все здесь</button>
+              <button type="button" class="btn-ghost-sm" id="btn-uncheck-all">Снять все</button>
+            </div>
+          </div>
+          <div class="students-checklist" id="students-checklist"></div>
+        </div>
+
+        <div class="drawer-section">
+          <label class="field-label" for="bulk-students-textarea">Массовая вставка списка (каждый ученик с новой строки)</label>
+          <textarea id="bulk-students-textarea" class="ui-textarea" rows="5" placeholder="Артем&#10;София&#10;Максим"></textarea>
+          <div class="inline-actions-end">
+            <button type="button" class="btn-secondary btn-sm" id="btn-apply-bulk-students">Заменить список учеников</button>
+          </div>
+        </div>
+
+        <div class="drawer-section drawer-io-section">
+          <span class="field-label">Резервная копия групп и кейсов (JSON)</span>
+          <div class="io-buttons">
+            <button type="button" class="btn-secondary btn-sm" id="btn-export-json">Экспорт JSON</button>
+            <label class="btn-secondary btn-sm file-import-label">
+              Импорт JSON
+              <input type="file" id="input-import-json" accept="application/json,.json" hidden>
+            </label>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Drawer 2: Кейсы и шансы -->
+    <aside class="drawer drawer-wide" id="drawer-cases" aria-label="Настройка кейсов и шансов" hidden>
+      <div class="drawer-header">
+        <h2>Кейсы, награды и лимиты</h2>
+        <button type="button" class="drawer-close" data-close-drawer aria-label="Закрыть">&times;</button>
+      </div>
+      <div class="drawer-body">
+        <div class="drawer-section legendary-config-card">
+          <div class="field-row-between">
+            <div>
+              <div class="field-label">Лимит Легендарки на урок</div>
+              <div class="field-hint">После исчерпания лимита Легендарка временно не выпадает, пока ты не сбросишь счетчик.</div>
+            </div>
+            <div class="legendary-controls">
+              <input type="number" id="input-legendary-limit" class="ui-input ui-input-num mono" min="0" max="20" value="1">
+              <button type="button" class="btn-secondary btn-sm" id="btn-reset-legendary">Сбросить лимит</button>
+            </div>
+          </div>
+          <div class="legendary-status-note mono" id="drawer-legendary-status">Осталось на урок: 1 из 1</div>
+        </div>
+
+        <div class="drawer-section">
+          <div class="field-row-between">
+            <label class="field-label" for="case-edit-select">Редактируемый кейс</label>
+            <button type="button" class="btn-danger-ghost btn-sm" id="btn-reset-cases-factory">Сбросить к заводским</button>
+          </div>
+          <select id="case-edit-select" class="ui-select"></select>
+        </div>
+
+        <div class="drawer-section">
+          <div class="field-row-between">
+            <span class="field-label">Награды и веса (шанс считается автоматически)</span>
+            <button type="button" class="btn-secondary btn-sm" id="btn-add-case-item">+ Добавить приз</button>
+          </div>
+          <div class="case-items-editor" id="case-items-editor"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Drawer 3: История урока -->
+    <aside class="drawer" id="drawer-history" aria-label="История урока" hidden>
+      <div class="drawer-header">
+        <h2>История урока</h2>
+        <button type="button" class="drawer-close" data-close-drawer aria-label="Закрыть">&times;</button>
+      </div>
+      <div class="drawer-body">
+        <div class="drawer-section privacy-toggle-card">
+          <label class="switch-control switch-full">
+            <input type="checkbox" id="chk-live-anonymous">
+            <span class="switch-track"></span>
+            <span class="switch-label-block">
+              <strong>Анонимный режим в LIVE-ленте</strong>
+              <small>Отправлять «Кибергерой» вместо имени ученика в общую ленту</small>
+            </span>
+          </label>
+        </div>
+
+        <div class="drawer-section">
+          <div class="field-row-between">
+            <span class="field-label">Итого киберонов за урок</span>
+            <button type="button" class="btn-danger-ghost btn-sm" id="btn-clear-lesson">Очистить урок</button>
+          </div>
+          <div class="summary-table-wrap" id="history-summary-table"></div>
+        </div>
+
+        <div class="drawer-section">
+          <span class="field-label">Лента событий урока</span>
+          <div class="history-events-list" id="history-events-list"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Интерактивный пошаговый гайд (обязательный при первом входе) -->
+    <div class="tour-layer" id="tour-layer" hidden aria-modal="true" role="dialog" aria-labelledby="tour-title">
+      <div class="tour-blocker"></div>
+      <div class="tour-spotlight" id="tour-spotlight"></div>
+      <div class="tour-pointer" id="tour-pointer" aria-hidden="true">
+        <span class="tour-pointer-dot"></span>
+        <span class="tour-pointer-label">Сюда!</span>
+      </div>
+      <div class="tour-card" id="tour-card">
+        <div class="tour-card-top">
+          <span class="tour-step-pill mono" id="tour-step-pill">ШАГ 1 / 8</span>
+          <button type="button" class="tour-close-btn" id="tour-close-btn" hidden aria-label="Закрыть гайд">&times;</button>
+        </div>
+        <h3 class="tour-title" id="tour-title">Добро пожаловать в KiberБАЗА | Арена</h3>
+        <p class="tour-text" id="tour-text"></p>
+        <div class="tour-action-hint" id="tour-action-hint"></div>
+        <div class="tour-card-foot">
+          <button type="button" class="btn-secondary btn-sm" id="tour-prev-btn">Назад</button>
+          <div class="tour-dots" id="tour-dots"></div>
+          <button type="button" class="btn-cta btn-cta-yellow tour-next-btn" id="tour-next-btn">Далее &rarr;</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Модалка профиля тьютора (без пароля, 1 раз) -->
+    <div class="room-modal-overlay" id="tutor-profile-modal" hidden>
+      <div class="room-modal-card">
+        <h3>Профиль тьютора</h3>
+        <p class="room-modal-sub">Вход свободный без пароля - имя увидят ученики при подключении к твоей комнате.</p>
+        <div class="room-modal-fields">
+          <input type="text" id="tutor-profile-name" class="ui-input" maxlength="24" placeholder="Твое имя (например, Рома)">
+          <input type="text" id="tutor-profile-city" class="ui-input" maxlength="24" placeholder="Город или филиал (необязательно)">
+        </div>
+        <div class="room-modal-actions">
+          <button type="button" class="btn-cta btn-cta-yellow btn-bar-sm" id="btn-save-tutor-profile">Сохранить и продолжить</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Полноэкранная карточка кода комнаты для доски -->
+    <div class="room-modal-overlay" id="room-code-modal" hidden>
+      <div class="room-modal-card room-board-card">
+        <div class="winner-kicker">КОМНАТА УРОКА KIBERБАЗА | АРЕНА</div>
+        <div class="board-big-code mono" id="board-big-code">0000</div>
+        <div class="board-join-url mono" id="board-join-url"></div>
+        <div class="room-modal-actions">
+          <button type="button" class="btn-secondary" id="btn-copy-join-url">Скопировать ссылку</button>
+          <button type="button" class="btn-cta btn-cta-yellow btn-bar-sm" id="btn-close-board-modal">Готово</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Тост-уведомления -->
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  </div>
+
+  <!-- Классическое подключение скриптов в едином пространстве window.KiberArena (100% file:// совместимость) -->
+  <script src="data/config.js?v=12"></script>
+  <script src="data/presets.js?v=9"></script>
+  <script src="js/audio.js?v=9"></script>
+  <script src="js/storage.js?v=9"></script>
+  <script src="js/live.js?v=9"></script>
+  <script src="js/wheel.js?v=9"></script>
+  <script src="js/cases.js?v=9"></script>
+  <script src="js/teams.js?v=9"></script>
+  <script src="js/challenges.js?v=9"></script>
+  <script src="js/tour.js?v=9"></script>
+  <script src="js/room-mock.js?v=9"></script>
+  <script src="js/room.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
+</body>
+</html>
