@@ -25,7 +25,8 @@
       document.head.appendChild(fontLink);
     }
   </script>
-  <link rel="stylesheet" href="css/styles.css?v=13">
+  <link rel="preconnect" href="https://functions.yandexcloud.net" crossorigin>
+  <link rel="stylesheet" href="css/styles.css?v=14">
 </head>
 <body>
   <!-- Фоновые GPU-эффекты киберарены (сетка, неон-сферы, искры и праздничный снегопад) -->
@@ -63,6 +64,11 @@
           <button type="button" class="live-filter-btn" data-live-filter="class">Класс</button>
         </div>
       </div>
+      <button type="button" class="eco-toggle" id="btn-eco" aria-pressed="false" aria-label="Эко-режим анимаций" title="Эко-режим анимаций">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 18C0 8 10 5 20 3C21 14 17 22 7 19M3 22L15 10"/>
+        </svg>
+      </button>
       <div class="live-track-wrap">
         <div class="live-track" id="live-track"></div>
       </div>
@@ -111,7 +117,7 @@
             <path d="M3 19C3 15.8 5.6 13.8 9 13.8C12.4 13.8 15 15.8 15 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
             <path d="M17 8V14M14 11H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           </svg>
-          <span>Класс и выдача</span>
+          <span>Класс</span>
         </button>
         <button type="button" class="nav-tab active" data-tab="wheel" role="tab" aria-selected="true">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -231,7 +237,7 @@
         <button type="button" class="btn-cta btn-cta-yellow btn-bar-sm" id="btn-tutor-create-room">Создать комнату урока</button>
       </div>
       <div class="tutor-bar-active" id="tutor-bar-active" hidden>
-        <span class="demo-mode-pill" id="tutor-demo-badge" hidden>Локальный тест (без облака)</span>
+        <span class="demo-mode-pill" id="tutor-demo-badge" hidden>Локальный тест</span>
         <button type="button" class="tutor-code-btn mono" id="btn-tutor-show-code" title="Показать код крупно на доску">КОД: 0000</button>
         <span class="tutor-players-pill mono" id="tutor-room-players-count">В классе: 0</span>
         <button type="button" class="btn-secondary btn-sm btn-demo-student" id="btn-tutor-spawn-student" hidden>+ Тест-ученик</button>
@@ -447,7 +453,7 @@
               <label class="switch-control">
                 <input type="checkbox" id="chk-use-room-roster" checked>
                 <span class="switch-track"></span>
-                <span class="switch-label">Брать класс комнаты в Барабан и Сражения</span>
+                <span class="switch-label">Класс для барабана и сражений</span>
               </label>
               <span class="classroom-live-pill is-local" id="classroom-live-status">Локальная комната</span>
               <span class="legendary-pill mono" id="classroom-legendary-pill">Легендарка: 1/1</span>
@@ -461,7 +467,7 @@
               <div class="classroom-players-list" id="classroom-players-list"></div>
             </div>
             <div class="classroom-col">
-              <div class="classroom-col-head">Журнал выдачи (серверный античит)</div>
+              <div class="classroom-col-head">Журнал выдачи</div>
               <div class="classroom-drops-log" id="classroom-drops-log"></div>
               <div class="classroom-col-head" style="margin-top:14px">Итого киберонов за урок</div>
               <div class="summary-table-wrap" id="classroom-kiberons-summary"></div>
@@ -562,7 +568,7 @@
           <div class="section-head-row">
             <div>
               <h1 class="stage-title">Витрина кейсов</h1>
-              <p class="stage-subtitle">Выбери кейс для награждения ученика или команды - шансы честные, Легендарка под контролем лимита</p>
+              <p class="stage-subtitle" id="cases-hint">Выбери кейс для награждения ученика или команды - шансы честные, Легендарка под контролем лимита</p>
             </div>
             <button type="button" class="btn-secondary" id="btn-open-cases-drawer-top">
               Настроить кейсы и шансы
@@ -883,7 +889,7 @@
             <span class="switch-track"></span>
             <span class="switch-label-block">
               <strong>Анонимный режим в LIVE-ленте</strong>
-              <small>Отправлять «Кибергерой» вместо имени ученика в общую ленту</small>
+              <small>Отправлять смешное прозвище вместо имени ученика в общую ленту</small>
             </span>
           </label>
         </div>
@@ -960,19 +966,19 @@
   </div>
 
   <!-- Классическое подключение скриптов в едином пространстве window.KiberArena (100% file:// совместимость) -->
-  <script src="data/config.js?v=13"></script>
-  <script src="data/presets.js?v=13"></script>
-  <script src="js/profanity.js?v=13"></script>
-  <script src="js/audio.js?v=13"></script>
-  <script src="js/storage.js?v=13"></script>
-  <script src="js/live.js?v=13"></script>
-  <script src="js/wheel.js?v=13"></script>
-  <script src="js/cases.js?v=13"></script>
-  <script src="js/teams.js?v=13"></script>
-  <script src="js/challenges.js?v=13"></script>
-  <script src="js/tour.js?v=13"></script>
-  <script src="js/room-mock.js?v=13"></script>
-  <script src="js/room.js?v=13"></script>
-  <script src="js/app.js?v=13"></script>
+  <script src="data/config.js?v=14"></script>
+  <script src="data/presets.js?v=14"></script>
+  <script src="js/profanity.js?v=14"></script>
+  <script src="js/audio.js?v=14"></script>
+  <script src="js/storage.js?v=14"></script>
+  <script src="js/live.js?v=14"></script>
+  <script src="js/wheel.js?v=14"></script>
+  <script src="js/cases.js?v=14"></script>
+  <script src="js/teams.js?v=14"></script>
+  <script src="js/challenges.js?v=14"></script>
+  <script src="js/tour.js?v=14"></script>
+  <script src="js/room-mock.js?v=14"></script>
+  <script src="js/room.js?v=14"></script>
+  <script src="js/app.js?v=14"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@
 
   var showcaseView = null;
   var showcaseGrid = null;
+  var lastShowcase = '';
   var openView = null;
   var openBadgeEl = null;
   var openNameEl = null;
@@ -157,7 +158,7 @@
 
     for (var i = 0; i < cases.length; i++) {
       var c = cases[i];
-      var visual = window.KiberArena.PRESETS.renderCaseVisual(c);
+      var visual = window.KiberArena.PRESETS.renderCaseVisual(c, i > 0);
       var delay = (i * 0.45).toFixed(2) + 's';
       var kibValues = (c.items || []).map(function (it) { return Number(it.kiberons) || 0; });
       var maxKib = kibValues.length ? Math.max.apply(null, kibValues) : 0;
@@ -184,20 +185,16 @@
       '</article>';
     }
 
+    if (lastShowcase === html) return;
+    lastShowcase = html;
     showcaseGrid.innerHTML = html;
+  }
 
-    var cards = showcaseGrid.querySelectorAll('.case-card');
-    for (var j = 0; j < cards.length; j++) {
-      cards[j].addEventListener('click', function () {
-        openCase(this.getAttribute('data-case-id'));
-      });
-      cards[j].addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          openCase(this.getAttribute('data-case-id'));
-        }
-      });
-    }
+  function selectCase(event) {
+    var card = event.target.closest('.case-card');
+    if (!card || (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    openCase(card.dataset.caseId);
   }
 
   function renderRecipientOptions() {
@@ -221,9 +218,9 @@
     recipientSelect.value = selectedRecipient || '';
   }
 
-  function buildDropSlotHtml(item, chanceHtml) {
+  function buildDropSlotHtml(item, chanceHtml, lazy) {
     var rKey = window.KiberArena.CONFIG.RARITIES[item.rarity] ? item.rarity : 'COMMON';
-    var visual = window.KiberArena.PRESETS.renderDropVisual(item.iconKey, item.title, item.image);
+    var visual = window.KiberArena.PRESETS.renderDropVisual(item.iconKey, item.title, item.image, lazy);
     var geoClass = (rKey === 'MYTHIC' || rKey === 'LEGENDARY') ? 'drop-geo-bg is-diamond' : 'drop-geo-bg';
     var kibText = Number(item.kiberons) > 0 ? '+' + Number(item.kiberons) + ' киб.' : window.KiberArena.CONFIG.RARITIES[rKey].label;
     var descAttr = item.description ? ' title="' + escapeHtml(item.description) + '"' : '';
@@ -260,7 +257,7 @@
           ? '<span class="chance-badge is-locked mono">лимит 0%</span>'
           : '<span class="chance-badge mono">' + pct.toFixed(1) + '%</span>';
       }
-      html += buildDropSlotHtml(item, chanceBadge);
+      html += buildDropSlotHtml(item, chanceBadge, true);
     }
     contentsGrid.innerHTML = html;
   }
@@ -322,6 +319,9 @@
 
   function setViewOnlyMode(enabled) {
     viewOnlyMode = Boolean(enabled);
+    var hint = document.getElementById('cases-hint');
+    if (!hint.dataset.defaultText) hint.dataset.defaultText = hint.textContent;
+    hint.textContent = viewOnlyMode ? 'Посмотри награды. Когда тьютор выдаст кейс, он появится сверху.' : hint.dataset.defaultText;
     renderShowcase();
     updateViewOnlyUi();
   }
@@ -435,6 +435,8 @@
       winnerItem = pickWeightedItem(caseObj.items, eff.weights, eff.total);
     }
 
+    window.KiberArena.Audio.prepareWin(winnerItem.rarity);
+
     /* 2. Сборка ленты из 55 карточек */
     var seq = buildRouletteSequence(caseObj, winnerItem, eff);
     var html = '';
@@ -518,7 +520,7 @@
     if ((rKey === 'MYTHIC' || rKey === 'LEGENDARY') && rouletteStage) {
       var shakeCls = rKey === 'LEGENDARY' ? 'is-shaking-heavy' : 'is-shaking';
       rouletteStage.classList.remove('is-shaking', 'is-shaking-heavy');
-      void rouletteStage.offsetWidth;
+
       rouletteStage.classList.add(shakeCls);
       setTimeout(function () {
         if (rouletteStage) rouletteStage.classList.remove('is-shaking', 'is-shaking-heavy');
@@ -540,7 +542,7 @@
         window.KiberArena.Live.publishDrop({
           rarity: rKey,
           itemTitle: winnerItem.title,
-          studentName: recipient === 'Без имени' ? 'Кибергерой' : recipient,
+          studentName: recipient === 'Без имени' ? '' : recipient,
           caseName: caseObj.shortName || caseObj.name,
           iconKey: winnerItem.iconKey
         });
@@ -597,12 +599,12 @@
 
     /* Перезапуск анимации карточки и вспышки экрана */
     winCard.classList.remove('reveal-COMMON', 'reveal-RARE', 'reveal-EPIC', 'reveal-MYTHIC', 'reveal-LEGENDARY');
-    void winCard.offsetWidth;
+
     winCard.classList.add('reveal-' + rKey);
 
     if (winScreenFlash) {
       winScreenFlash.className = 'win-screen-flash';
-      void winScreenFlash.offsetWidth;
+
       if (rKey === 'MYTHIC') winScreenFlash.classList.add('flash-mythic');
       if (rKey === 'LEGENDARY') winScreenFlash.classList.add('flash-legendary');
     }
@@ -675,7 +677,7 @@
   function launchConfetti(rarityKey) {
     if (document.hidden) return;
     stopConfetti();
-    if (!confettiCanvas) return;
+    if (!confettiCanvas || document.documentElement.classList.contains('motion-paused')) return;
     confettiCtx = confettiCanvas.getContext('2d');
     var w = window.innerWidth;
     var h = window.innerHeight;
@@ -749,6 +751,7 @@
 
     if (confettiRaf) cancelAnimationFrame(confettiRaf);
     function step() {
+      if (document.documentElement.classList.contains('is-eco')) return stopConfetti();
       confettiCtx.clearRect(0, 0, w, h);
       var alive = 0;
       for (var j = 0; j < confettiParticles.length; j++) {
@@ -801,6 +804,8 @@
   function init() {
     showcaseView = document.getElementById('cases-showcase-view');
     showcaseGrid = document.getElementById('cases-showcase-grid');
+    showcaseGrid.addEventListener('click', selectCase);
+    showcaseGrid.addEventListener('keydown', selectCase);
     openView = document.getElementById('case-open-view');
     openBadgeEl = document.getElementById('open-case-badge');
     openNameEl = document.getElementById('open-case-name');
@@ -829,7 +834,7 @@
     /* Плавный GPU-наклон 3D-сцены через rAF (не конфликтует с анимацией входа карточки) */
     if (winOverlay && winScene) {
       winOverlay.addEventListener('mousemove', function (ev) {
-        if (document.hidden || winOverlay.hidden) return;
+        if (document.documentElement.classList.contains('motion-paused') || winOverlay.hidden) return;
         var nx = (ev.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
         var ny = (ev.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
         targetRx = Math.max(-7, Math.min(7, -ny * 6));

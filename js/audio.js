@@ -15,6 +15,9 @@
     winWheel: { src: 'assets/sounds/win-wheel-reveal.mp3', poolSize: 2, gain: 0.90 },
     winCommon: { src: 'assets/sounds/win-common.mp3', poolSize: 2, gain: 0.78 },
     winRare: { src: 'assets/sounds/win-rare.mp3', poolSize: 2, gain: 0.86 },
+    winEpic: { src: 'assets/sounds/win-epic.mp3', poolSize: 2, gain: 0.9 },
+    winMythic: { src: 'assets/sounds/win-mythic.mp3', poolSize: 2, gain: 0.9 },
+    winLegendary: { src: 'assets/sounds/win-legendary.mp3', poolSize: 2, gain: 0.9 },
     fxMagicWhoosh: { src: 'assets/sounds/fx-magic-whoosh.mp3', poolSize: 2, gain: 0.72 },
     fxGlitter: { src: 'assets/sounds/fx-glitter.mp3', poolSize: 2, gain: 0.75 },
     winEpicMusic: { src: 'assets/sounds/win-epic-music.mp3', poolSize: 2, gain: 0.92 },
@@ -27,7 +30,7 @@
   };
 
   var pools = {};
-  var activeWinNodes = [];
+  var activeWinNodes = new Set();
   var winTimers = [];
   var muted = false;
   var volume = 0.75;
@@ -60,9 +63,31 @@
           return res.arrayBuffer();
         })
         .then(function (bytes) { return context.decodeAudioData(bytes); })
-        .catch(function () { return null; }));
+        .catch(function () { buffers.delete(key); return null; }));
     }
     return buffers.get(key);
+  }
+
+  function warm(key) {
+    if (context) return decode(key);
+    var cfg = SOUND_FILES[key];
+    if (!pools[key]) pools[key] = { nodes: [new Audio(cfg.src)], cursor: 0, gain: cfg.gain };
+  }
+
+  var compactWins = { EPIC: 'winEpic', MYTHIC: 'winMythic', LEGENDARY: 'winLegendary' };
+  var winSounds = {
+    WHEEL: ['winWheel', 'fxGlitter'],
+    COMMON: ['winCommon'],
+    RARE: ['fxMagicWhoosh', 'winRare'],
+    EPIC: ['fxGlitter', 'winEpicMusic'],
+    MYTHIC: ['fxFireworkPop', 'winMythicFanfare', 'winHolidayBell'],
+    LEGENDARY: ['winHolidayBell', 'winLegendaryBrass', 'fxFireworksSky', 'winLegendaryMusic']
+  };
+
+  function prepareWin(rarity) {
+    if (muted || !unlocked || !Object.hasOwn(winSounds, rarity)) return;
+    if (compactWins[rarity] && document.documentElement.classList.contains('is-eco')) warm(compactWins[rarity]);
+    else winSounds[rarity].forEach(warm);
   }
 
   function unlock() {
@@ -70,13 +95,14 @@
     if (context && context.state === 'suspended') context.resume().catch(function () {});
     if (unlocked) return;
     unlocked = true;
-    if (location.protocol === 'file:' || !AudioContext) return;
-    try {
-      context = new AudioContext();
-      context.resume().catch(function () {});
-      decode('wheelTick');
-      decode('caseTick');
-    } catch (error) { context = null; }
+    if (location.protocol !== 'file:' && AudioContext) {
+      try {
+        context = new AudioContext();
+        context.resume().catch(function () {});
+      } catch (error) { context = null; }
+    }
+    warm('wheelTick');
+    warm('caseTick');
   }
 
   function stopWinMusic() {
@@ -88,13 +114,8 @@
       clearTimeout(winTimers[t]);
     }
     winTimers = [];
-    for (var i = 0; i < activeWinNodes.length; i++) {
-      try {
-        activeWinNodes[i].pause();
-        activeWinNodes[i].currentTime = 0;
-      } catch (e) {}
-    }
-    activeWinNodes = [];
+    activeWinNodes.forEach(function (node) { node.pause(); node.currentTime = 0; });
+    activeWinNodes.clear();
   }
 
   function playSample(key, playbackRate, extraGain, trackAsWin) {
@@ -105,9 +126,14 @@
     decode(key).then(function (buffer) {
       if (muted || document.hidden || (trackAsWin && generation !== winGeneration)) return;
       if (!buffer) return playFallback(key, playbackRate, extraGain, trackAsWin);
-      if (!trackAsWin && performance.now() - start > 250) return;
+      if (key.endsWith('Tick') && performance.now() - start > 250) return;
+      var voices = 0;
+      for (var playing of sources) {
+        if (playing.key === key && ++voices >= SOUND_FILES[key].poolSize) return;
+      }
       var source = context.createBufferSource();
       var gain = context.createGain();
+      source.key = key;
       source.buffer = buffer;
       source.playbackRate.value = playbackRate;
       source.isWin = trackAsWin;
@@ -128,9 +154,15 @@
     var cfg = SOUND_FILES[key];
     var pool = pools[key] || (pools[key] = { nodes: [], cursor: 0, gain: cfg.gain });
     var limit = Math.min(4, cfg.poolSize);
-    if (!pool.nodes[pool.cursor]) pool.nodes[pool.cursor] = new Audio(cfg.src);
-    var node = pool.nodes[pool.cursor];
-    pool.cursor = (pool.cursor + 1) % limit;
+    var node = pool.nodes.find(function (item) { return item.paused || item.ended; });
+    if (!node && pool.nodes.length < limit) {
+      node = new Audio(cfg.src);
+      pool.nodes.push(node);
+    }
+    if (!node) {
+      node = pool.nodes[pool.cursor];
+      pool.cursor = (pool.cursor + 1) % limit;
+    }
 
     try {
       node.pause();
@@ -139,8 +171,9 @@
       node.volume = effVol;
       node.playbackRate = (typeof playbackRate === 'number' && playbackRate > 0.5 && playbackRate < 2.0) ? playbackRate : 1.0;
       var pr = node.play();
-      if (pr && pr.catch) pr.catch(function () {});
-      if (trackAsWin) activeWinNodes.push(node);
+      node.onended = function () { activeWinNodes.delete(node); };
+      if (trackAsWin) activeWinNodes.add(node);
+      if (pr && pr.catch) pr.catch(function () { if (node.paused) activeWinNodes.delete(node); });
       return node;
     } catch (e) {
       return null;
@@ -189,7 +222,10 @@
     stopWinMusic();
     var r = String(rarity || 'COMMON').toUpperCase();
 
-    if (r === 'COMMON') {
+    var shortWin = compactWins[r];
+    if (shortWin && document.documentElement.classList.contains('is-eco')) {
+      playSample(shortWin, 1, 1, true);
+    } else if (r === 'COMMON') {
       playSample('winCommon', 1.0, 0.9, true);
     } else if (r === 'RARE') {
       playSample('fxMagicWhoosh', 1.05, 0.8, true);
@@ -253,6 +289,7 @@
 
   window.KiberArena.Audio = {
     unlock: unlock,
+    prepareWin: prepareWin,
     stopWinMusic: stopWinMusic,
     playWheelTick: playWheelTick,
     playWheelWin: playWheelWin,

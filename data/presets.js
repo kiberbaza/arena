@@ -714,7 +714,7 @@
   }
 
   /* Рендер визуала дропа (поддерживает item.image + автоматический фоллбэк на SVG через onerror) */
-  function renderDropVisual(iconKey, altText, customImage) {
+  function renderDropVisual(iconKey, altText, customImage, lazy) {
     var key = DROP_ICONS[iconKey] ? iconKey : 'reroll';
     var entry = DROP_ICONS[key];
     var imgUrl = String(customImage || (entry && entry.imageUrl) || '').trim();
@@ -724,13 +724,13 @@
         '" data-src-key="' + escapeAttr(imgUrl) +
         '" data-fallback-kind="drop" data-fallback-key="' + escapeAttr(key) +
         '" alt="' + escapeAttr(altText || entry.label) +
-        '" decoding="async" onerror="window.KiberArena.handleAssetError(this)">';
+        '" decoding="async"' + (lazy ? ' loading="lazy"' : '') + ' onerror="window.KiberArena.handleAssetError(this)">';
     }
     return '<span class="asset-svg-wrap' + extraCls + '">' + entry.svg + '</span>';
   }
 
   /* Рендер визуала кейса (PNG из imageUrl + мгновенный фоллбэк на SVG) */
-  function renderCaseVisual(caseObj) {
+  function renderCaseVisual(caseObj, lazy) {
     var svgKey = (caseObj && CASE_SVGS[caseObj.svgKey]) ? caseObj.svgKey : 'basic';
     var url = caseObj && caseObj.imageUrl ? String(caseObj.imageUrl).trim() : '';
     if (url && !failedImages[url]) {
@@ -738,7 +738,7 @@
         '" data-src-key="' + escapeAttr(url) +
         '" data-fallback-kind="case" data-fallback-key="' + escapeAttr(svgKey) +
         '" alt="' + escapeAttr(caseObj.name || 'Кейс') +
-        '" decoding="async" onerror="window.KiberArena.handleAssetError(this)">';
+        '" decoding="async"' + (lazy ? ' loading="lazy"' : '') + ' onerror="window.KiberArena.handleAssetError(this)">';
     }
     return '<span class="asset-svg-wrap case-svg-wrap">' + CASE_SVGS[svgKey] + '</span>';
   }

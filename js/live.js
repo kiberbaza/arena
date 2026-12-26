@@ -40,9 +40,7 @@
     return /^https?:\/\//i.test(url);
   }
 
-  function sanitizeFirstWord(name) {
-    return window.KiberArena.Profanity.sanitizeDisplayName(String(name || '').trim().split(/\s+/)[0]);
-  }
+  var names = window.KiberArena.Profanity;
 
   function escapeHtml(str) {
     return String(str || '')
@@ -139,7 +137,7 @@
         if (notifyNew && !d.isLocalClass) {
           hasExternalNew = true;
         }
-        drops.push(d);
+        drops.push(names.cleanLiveDrop(d));
       }
     }
 
@@ -176,7 +174,7 @@
       '<div class="live-card-info">' +
         '<div class="live-card-title" title="' + escapeHtml(drop.itemTitle) + '">' + escapeHtml(drop.itemTitle) + '</div>' +
         '<div class="live-card-meta">' +
-          '<span class="live-card-student">' + escapeHtml(drop.studentName || 'Кибергерой') + '</span>' +
+          '<span class="live-card-student">' + escapeHtml(drop.studentName) + '</span>' +
           '<span class="live-card-case">' + escapeHtml(drop.caseName || 'Кейс') + '</span>' +
         '</div>' +
       '</div>' +
@@ -195,6 +193,8 @@
     var signature = JSON.stringify([activeFilter, filtered]);
     if (signature === lastRendered) return;
     lastRendered = signature;
+    trackEl.querySelectorAll('[data-copy]').forEach(function (el) { el.remove(); });
+    trackEl.classList.remove('is-moving');
     if (filtered.length === 0) {
       var emptyMsg = activeFilter === 'class'
         ? 'Откройте первый кейс на этом уроке - дроп сразу появится здесь'
@@ -217,6 +217,32 @@
       if (trackEl.children[index] !== card) trackEl.insertBefore(card, trackEl.children[index] || null);
     });
     previous.forEach(function (el) { el.remove(); });
+    fitTrack();
+  }
+
+  // Дублируем только видимый хвост. За один проход сдвигаемся на точную длину оригиналов.
+  function fitTrack() {
+    var cards = trackEl.querySelectorAll('[data-drop-id]');
+    if (!cards.length) return;
+    var step = cards[0].offsetWidth + parseFloat(getComputedStyle(trackEl).columnGap);
+    if (!step || !trackEl.parentElement.clientWidth) return;
+    var copies = trackEl.querySelectorAll('[data-copy]');
+    var count = Math.ceil(trackEl.parentElement.clientWidth / step) + 1;
+    for (var i = count; i < copies.length; i++) copies[i].remove();
+    var fragment = document.createDocumentFragment();
+    for (var j = copies.length; j < count; j++) {
+      var clone = cards[j % cards.length].cloneNode(true);
+      clone.removeAttribute('data-drop-id');
+      clone.dataset.copy = '';
+      clone.classList.remove('is-new');
+      clone.setAttribute('aria-hidden', 'true');
+      fragment.appendChild(clone);
+    }
+    trackEl.appendChild(fragment);
+    var distance = step * cards.length;
+    trackEl.style.setProperty('--travel', -distance + 'px');
+    trackEl.style.setProperty('--period', distance / 32 + 's');
+    trackEl.classList.add('is-moving');
   }
 
   function updateOnlineBadge() {
@@ -372,7 +398,7 @@
           id: String(item.id),
           rarity: String(item.rarity || 'COMMON'),
           itemTitle: String(item.itemTitle || item.item_title || 'Награда'),
-          studentName: String(item.studentName || item.student_name || 'Кибергерой'),
+          studentName: String(item.studentName || item.student_name || ''),
           caseName: String(item.caseName || item.case_name || 'Кейс'),
           iconKey: String(item.iconKey || item.icon_key || 'kiberon-small'),
           createdAt: Number(item.createdAt || item.created_at) || Date.now(),
@@ -431,10 +457,11 @@
 
   function publishDrop(payload) {
     var settings = window.KiberArena.Storage.getSettings();
-    var publicName = settings.anonymousLive ? 'Кибергерой' : sanitizeFirstWord(payload.studentName);
+    var id = window.KiberArena.Storage.uid('drop');
+    var publicName = settings.anonymousLive ? names.replacement(id) : names.firstWord(payload.studentName, id);
 
     var dropObj = {
-      id: window.KiberArena.Storage.uid('drop'),
+      id: id,
       rarity: payload.rarity || 'COMMON',
       itemTitle: String(payload.itemTitle || 'Приз').slice(0, 48),
       studentName: publicName,
@@ -497,7 +524,9 @@
         seenIds[stored[i].id] = true;
       }
     }
-    drops = stored;
+    drops = stored.filter(function (d) { return d && d.id; }).map(names.cleanLiveDrop);
+    if (window.ResizeObserver) new ResizeObserver(fitTrack).observe(trackEl.parentElement);
+    else window.addEventListener('resize', fitTrack);
     render(null);
     updateOnlineBadge();
 

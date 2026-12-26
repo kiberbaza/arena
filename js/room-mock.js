@@ -120,10 +120,7 @@
 
   var sanitizeDisplayName = window.KiberArena.Profanity.sanitizeDisplayName;
 
-  function sanitizeFirstWord(raw) {
-    var text = String(raw || '').trim().slice(0, 100);
-    return sanitizeDisplayName(window.KiberArena.Profanity.inappropriate(text) ? text : text.split(/\s+/)[0], 'Кибергерой');
-  }
+  var sanitizeFirstWord = window.KiberArena.Profanity.firstWord;
 
   function sanitizeRoomCode(raw) {
     var code = String(raw || '').replace(/\D/g, '').slice(0, 4);
@@ -237,8 +234,8 @@
           tutorName: room.tutorName,
           city: room.city || '',
           isPaused: Boolean(room.isPaused),
-          presetNames: presetNames,
-          freePresetNames: freePresetNames,
+          presetNames: presetNames.map(function (n) { return sanitizeDisplayName(n); }),
+          freePresetNames: freePresetNames.map(function (n) { return sanitizeDisplayName(n); }),
           playersCount: players.length
         }
       })
@@ -358,6 +355,19 @@
     };
   }
 
+  function roomTotals(room) {
+    var rows = new Map();
+    (room.archivedTotals || []).forEach(function (row) { rows.set(row.name, Object.assign({}, row)); });
+    (room.drops || []).forEach(function (drop) {
+      var name = drop.realName || drop.displayName;
+      var row = rows.get(name) || { name: name, cases: 0, kiberons: 0 };
+      row.cases++;
+      row.kiberons += Number(drop.kiberons) || 0;
+      rows.set(name, row);
+    });
+    return Array.from(rows.values()).sort(function (a, b) { return b.kiberons - a.kiberons || b.cases - a.cases; });
+  }
+
   function handleState(store, params) {
     var qs = params || {};
     var roomCode = sanitizeRoomCode(qs.roomCode);
@@ -452,8 +462,7 @@
           shortDisplayName: p.nickname || p.realName,
           canSetNickname: Boolean(p.canSetNickname),
           online: online,
-          pendingCount: pendingCountMap[p.playerId] || 0,
-          lastSeenAt: p.lastSeenAt
+          pendingCount: pendingCountMap[p.playerId] || 0
         };
       });
 
@@ -468,6 +477,7 @@
           room: publicRoom(room),
           players: playersDto,
           drops: drops,
+          summary: roomTotals(room),
           activeCount: activeCount120,
           liveEligible: activeCount120 >= LIVE_MIN_ACTIVE_PLAYERS,
           stage: room.stage || { mode: 'lobby' }
@@ -600,7 +610,7 @@
     var winningItem = rollCaseItem(caseObj, allowLegendary);
     var revealAt = now + REVEAL_DELAY_MS;
     var dropId = 'rd-' + grantId;
-    var displayName = player.nickname || player.realName;
+    var displayName = sanitizeDisplayName(player.nickname || player.realName);
     var unlocksNick = winningItem.title === 'Свой ник на Арене';
     var isReroll = winningItem.title === 'Реролл';
     var isUpgrade = winningItem.title === 'Апгрейд кейса';
@@ -650,14 +660,16 @@
       iconKey: winningItem.iconKey,
       image: winningItem.image || '',
       displayName: displayName,
-      realName: player.realName,
+      realName: sanitizeDisplayName(player.realName),
       claimed: Boolean(bonusGrant),
       createdAt: now,
       revealAt: revealAt
     };
 
     room.drops.unshift(dropRecord);
-    if (room.drops.length > 200) room.drops.length = 200;
+    if (room.drops.length > 200) {
+      room.archivedTotals = roomTotals({ archivedTotals: room.archivedTotals, drops: room.drops.splice(200) });
+    }
 
     return {
       changed: true,
@@ -666,7 +678,7 @@
       publishLiveDrop: {
         rarity: winningItem.rarity,
         itemTitle: winningItem.title,
-        studentName: sanitizeDisplayName(displayName, 'Кибергерой'),
+        studentName: displayName,
         caseName: caseObj.shortName || caseObj.name,
         iconKey: winningItem.iconKey
       },
@@ -821,7 +833,9 @@
     }
 
     if (command === 'sync-stage') {
-      room.stage = Object.assign({}, payload || {}, { updatedAt: Date.now() });
+      room.stage = window.KiberArena.Profanity.cleanRoomView({
+        stage: Object.assign({}, payload || {}, { updatedAt: Date.now() })
+      }).stage;
       return {
         changed: true,
         broadcast: true,
@@ -880,6 +894,14 @@
       } catch (e) {}
     }
 
+    if (act === 'room-state' && outcome.response.ok) {
+      var view = window.KiberArena.Profanity.cleanRoomView(outcome.response);
+      var json = JSON.stringify(view, function (k, v) { return k === 'serverTime' ? undefined : v; });
+      var hash = 2166136261;
+      for (var i = 0; i < json.length; i++) hash = Math.imul(hash ^ json.charCodeAt(i), 16777619);
+      view.rev = json.length + '-' + (hash >>> 0).toString(36);
+      if (payload.sinceRev === view.rev) return okResp(200, { unchanged: true, rev: view.rev, serverTime: view.serverTime });
+    }
     return outcome ? outcome.response : errResp(500, 'Mock error');
   }
 

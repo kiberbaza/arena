@@ -135,9 +135,9 @@
     var hdrGroupCount = document.getElementById('hdr-group-count');
     var dockGroupName = document.getElementById('dock-group-name');
 
-    if (hdrGroupLabel) hdrGroupLabel.textContent = shortGroupName;
-    if (hdrGroupCount) hdrGroupCount.textContent = present + '/' + total;
-    if (dockGroupName) dockGroupName.textContent = shortGroupName + ' · ' + present + '/' + total;
+    if (hdrGroupLabel && hdrGroupLabel.textContent !== shortGroupName) hdrGroupLabel.textContent = shortGroupName;
+    if (hdrGroupCount && hdrGroupCount.textContent !== present + '/' + total) hdrGroupCount.textContent = present + '/' + total;
+    if (dockGroupName && dockGroupName.textContent !== shortGroupName + ' · ' + present + '/' + total) dockGroupName.textContent = shortGroupName + ' · ' + present + '/' + total;
 
     var statAtt = document.getElementById('stat-attendance');
     var statCases = document.getElementById('stat-cases-opened');
@@ -145,20 +145,22 @@
     var statLeg = document.getElementById('stat-legendary');
 
     function setStatPop(el, val) {
-      if (!el) return;
-      var next = String(val);
-      if (el.textContent && el.textContent !== next) {
-        el.classList.remove('is-popping');
-        void el.offsetWidth;
-        el.classList.add('is-popping');
+      if (!el || el.textContent === String(val)) return;
+      el.textContent = val;
+      if (el.animate && !document.documentElement.classList.contains('motion-paused')) {
+        el.animate([{ transform: 'scale(.94)', opacity: .58 }, { transform: 'scale(1.09)', offset: .45 },
+          { transform: 'scale(1)', opacity: 1 }], { duration: 360, easing: 'ease-out' });
       }
-      el.textContent = next;
     }
 
-    setStatPop(statAtt, present + ' / ' + total);
-    setStatPop(statCases, lesson.casesOpened);
-    setStatPop(statKib, lesson.kiberonsGiven);
-    setStatPop(statLeg, leg.remaining + ' / ' + leg.limit);
+    var stats = window.KiberArena.Room.getTutorStats();
+    var tile = document.getElementById('stat-legendary-tile');
+    var hint = stats ? 'Использовано в комнате / лимит' : 'Настроить кейсы и лимит Легендарки';
+    if (tile.title !== hint) tile.title = hint;
+    setStatPop(statAtt, stats ? stats.online + ' онлайн' : present + ' / ' + total);
+    setStatPop(statCases, stats ? stats.cases : lesson.casesOpened);
+    setStatPop(statKib, stats ? stats.kiberons : lesson.kiberonsGiven);
+    setStatPop(statLeg, stats ? stats.used + ' / ' + stats.limit : leg.remaining + ' / ' + leg.limit);
   }
 
   /* ==================== ЗВУК ==================== */
@@ -526,7 +528,10 @@
     }
     document.getElementById('btn-open-cases-drawer').addEventListener('click', function () { openDrawer('drawer-cases'); });
     document.getElementById('btn-open-cases-drawer-top').addEventListener('click', function () { openDrawer('drawer-cases'); });
-    document.getElementById('stat-legendary-tile').addEventListener('click', function () { openDrawer('drawer-cases'); });
+    document.getElementById('stat-legendary-tile').addEventListener('click', function () {
+      if (window.KiberArena.Room.isTutorInActiveRoom()) switchTab('classroom');
+      else openDrawer('drawer-cases');
+    });
     document.getElementById('drawer-backdrop').addEventListener('click', closeDrawers);
 
     var closeBtns = document.querySelectorAll('[data-close-drawer]');
@@ -714,50 +719,66 @@
     });
   }
 
-  // Статичный снег перерисовывается только при изменении размера.
+  // Один цикл снега на все роли. Скорость не зависит от частоты экрана.
   function initSnowfall() {
     var canvas = document.getElementById('snow-canvas');
-    if (!canvas) return;
     var ctx = canvas.getContext('2d');
-    var flakes = [];
-    var w = 0;
-    var h = 0;
-
+    var root = document.documentElement;
+    var button = document.getElementById('btn-eco');
+    var key = 'kiberarena_eco';
+    var eco = false;
+    var frameId = 0;
+    var last = 0;
+    try { eco = localStorage.getItem(key) === '1'; } catch (e) {}
+    var flakes = Array.from({ length: 32 }, function () {
+      return { x: Math.random(), y: Math.random(), r: 1.2 + Math.random() * 2.8,
+        alpha: .22 + Math.random() * .55, speed: 14 + Math.random() * 23 };
+    });
     function resize() {
-      var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      w = window.innerWidth;
-      h = window.innerHeight;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      frame();
+      canvas.width = Math.max(1, window.innerWidth);
+      canvas.height = Math.max(1, window.innerHeight);
     }
-    w = window.innerWidth;
-    h = window.innerHeight;
-    var count = 32;
-    for (var i = 0; i < count; i++) {
-      flakes.push({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        r: 1.2 + Math.random() * 2.8,
-        alpha: 0.22 + Math.random() * 0.55
-      });
-    }
-
-    function frame() {
+    function frame(now) {
+      var dt = last ? Math.min((now - last) / 1000, .06) : 0;
+      last = now;
+      var w = canvas.width;
+      var h = canvas.height;
       ctx.clearRect(0, 0, w, h);
-      var isLight = document.documentElement.getAttribute('data-theme') === 'light';
-      var col = isLight ? '14, 165, 233' : '224, 242, 254';
+      ctx.fillStyle = root.dataset.theme === 'light' ? '#0ea5e9' : '#e0f2fe';
       for (var j = 0; j < flakes.length; j++) {
         var f = flakes[j];
+        f.y = (f.y + f.speed * dt / h) % 1;
+        ctx.globalAlpha = f.alpha;
         ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(' + col + ',' + f.alpha.toFixed(2) + ')';
+        ctx.arc(f.x * w + 14 * Math.sin(now * .0006 + j), f.y * h, f.r, 0, Math.PI * 2);
         ctx.fill();
       }
+      frameId = requestAnimationFrame(frame);
     }
-    resize();
+    function syncMotion() {
+      var paused = eco || document.visibilityState === 'hidden';
+      root.classList.toggle('is-eco', eco);
+      if (!eco) document.querySelector('.live-track-wrap').scrollLeft = 0;
+      root.classList.toggle('motion-paused', paused);
+      button.setAttribute('aria-pressed', String(eco));
+      if (paused) {
+        cancelAnimationFrame(frameId);
+        last = frameId = 0;
+      } else if (!frameId) frameId = requestAnimationFrame(frame);
+    }
+    button.addEventListener('click', function () {
+      eco = !eco;
+      try { localStorage.setItem(key, eco ? '1' : '0'); } catch (e) {}
+      syncMotion();
+      toast(eco ? 'Эко-режим включен' : 'Анимации включены');
+    });
+    window.addEventListener('storage', function (ev) {
+      if (ev.key === key) { eco = ev.newValue === '1'; syncMotion(); }
+    });
+    document.addEventListener('visibilitychange', syncMotion);
     window.addEventListener('resize', resize);
+    resize();
+    syncMotion();
   }
 
   function bootstrap() {
@@ -778,6 +799,7 @@
   }
 
   window.KiberArena.App = {
+    updateHeaderAndStats: updateHeaderAndStats,
     switchTab: switchTab,
     toast: toast,
     openDrawer: openDrawer,

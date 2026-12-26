@@ -142,12 +142,13 @@ button {
   transform-origin: center bottom;
   mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, transparent 92%);
   -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, transparent 92%);
-  animation: none;
+  animation: arenaGridDrift 14s linear infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 @keyframes arenaGridDrift {
-  from { background-position: 0 0, 0 0; }
-  to { background-position: 0 56px, 0 0; }
+  from { transform: perspective(540px) rotateX(62deg) translateY(0); }
+  to { transform: perspective(540px) rotateX(62deg) translateY(56px); }
 }
 
 .arena-orb {
@@ -164,7 +165,8 @@ button {
   top: -120px;
   left: 8%;
   background: radial-gradient(circle, rgba(6, 182, 212, 0.65), transparent 70%);
-  animation: none;
+  animation: orbDriftA 18s ease-in-out alternate infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 .arena-orb-purple {
@@ -173,7 +175,8 @@ button {
   top: 24%;
   right: 4%;
   background: radial-gradient(circle, rgba(168, 85, 247, 0.52), transparent 70%);
-  animation: none;
+  animation: orbDriftB 22s ease-in-out alternate infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 .arena-orb-gold {
@@ -182,7 +185,8 @@ button {
   bottom: -100px;
   left: 42%;
   background: radial-gradient(circle, rgba(245, 158, 11, 0.36), transparent 70%);
-  animation: none;
+  animation: orbDriftA 20s ease-in-out alternate-reverse infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 @keyframes orbDriftA {
@@ -210,7 +214,8 @@ button {
   background: var(--c);
   box-shadow: 0 0 12px var(--c), 0 0 22px var(--c);
   opacity: 0;
-  animation: none;
+  animation: sparkRise var(--d) linear var(--dl) infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 @keyframes sparkRise {
@@ -240,14 +245,15 @@ button {
   bottom: -1px;
   height: 1px;
   background: linear-gradient(90deg, transparent 0%, rgba(6, 182, 212, 0.75) 25%, rgba(250, 204, 21, 0.7) 50%, rgba(168, 85, 247, 0.75) 75%, transparent 100%);
-  background-size: 200% 100%;
-  animation: none;
+  transform-origin: center;
+  animation: neonLineSweep 6s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
   pointer-events: none;
 }
 
 @keyframes neonLineSweep {
-  from { background-position: 0% 0%; }
-  to { background-position: 200% 0%; }
+  0%, 100% { transform: scaleX(.56) translateX(-36%); opacity: .48; }
+  50% { transform: scaleX(.56) translateX(36%); opacity: 1; }
 }
 
 .live-controls {
@@ -285,13 +291,14 @@ button {
   border-radius: 50%;
   background: #22C55E;
   box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.75);
+  box-shadow: 0 0 9px #22c55e;
   animation: livePulse 1.8s infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 @keyframes livePulse {
-  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.75); }
-  70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+  0%, 100% { opacity: .52; transform: scale(.85); }
+  50% { opacity: 1; transform: scale(1.22); }
 }
 
 .live-online {
@@ -342,7 +349,7 @@ button {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 56px;
+  width: 14px;
   pointer-events: none;
   background: linear-gradient(90deg, transparent, var(--live-bg));
 }
@@ -598,48 +605,39 @@ button {
   display: block;
   object-fit: contain;
   transform-origin: center center;
-  animation: logoGentleFloat 4.8s ease-in-out 1;
+  animation: logoGentleFloat 4.8s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
   will-change: transform;
 }
 
 .brand-svg-fallback {
   height: 30px;
   width: auto;
-  animation: logoGentleFloat 4.8s ease-in-out 1;
+  animation: logoGentleFloat 4.8s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 @keyframes logoGentleFloat {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-    filter: drop-shadow(0 0 6px rgba(6, 182, 212, 0.25));
-  }
-  50% {
-    transform: translate3d(0, -1.6px, 0) scale(1.018);
-    filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.5));
-  }
+  50% { transform: translateY(-1.6px) scale(1.015); }
 }
 
-/* Шапка Деда Мороза: мягко выпрыгивает из-за логотипа с эффектом желе и уходит обратно */
+/* Шапка Деда Мороза внутри логотипа */
 .santa-hat-peek {
   position: absolute;
-  top: -33px;
-  left: 18px;
-  width: 46px;
-  height: 38px;
-  z-index: 0;
+  top: 5px;
+  left: 3px;
+  width: 31px;
+  height: 30px;
+  z-index: 3;
   pointer-events: none;
   transform-origin: 50% 92%;
-  animation: santaHatJellyPeek 10s ease-in-out 1;
+  animation: santaHatJellyPeek 10s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
   will-change: transform, opacity;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 8px rgba(239, 68, 68, 0.45));
 }
 
-.student-brand-mini .santa-hat-peek {
-  left: 10px;
-  top: -30px;
-  width: 42px;
-  height: 34px;
-}
+.brand-plaque.has-santa-hat { padding-left: 37px; }
 
 .santa-hat-peek svg {
   width: 100%;
@@ -648,53 +646,9 @@ button {
 }
 
 @keyframes santaHatJellyPeek {
-  0%, 10% {
-    transform: translate3d(0, 36px, 0) scaleX(0.75) scaleY(0.65) rotate(-20deg);
-    opacity: 0;
-  }
-  14% {
-    opacity: 1;
-  }
-  20% {
-    transform: translate3d(0, -6px, 0) scaleX(0.84) scaleY(1.22) rotate(-5deg);
-    opacity: 1;
-  }
-  24% {
-    transform: translate3d(0, 2px, 0) scaleX(1.16) scaleY(0.86) rotate(-13deg);
-    opacity: 1;
-  }
-  28% {
-    transform: translate3d(0, -2px, 0) scaleX(0.94) scaleY(1.07) rotate(-8deg);
-    opacity: 1;
-  }
-  32% {
-    transform: translate3d(0, 0, 0) scaleX(1.03) scaleY(0.97) rotate(-10deg);
-    opacity: 1;
-  }
-  38% {
-    transform: translate3d(0, 0, 0) scale(1) rotate(-9deg);
-    opacity: 1;
-  }
-  52% {
-    transform: translate3d(1px, -1px, 0) scale(1.03) rotate(-4deg);
-    opacity: 1;
-  }
-  66% {
-    transform: translate3d(0, 0, 0) scale(1) rotate(-11deg);
-    opacity: 1;
-  }
-  72% {
-    transform: translate3d(0, 4px, 0) scaleX(1.14) scaleY(0.84) rotate(-14deg);
-    opacity: 1;
-  }
-  80% {
-    transform: translate3d(0, 34px, 0) scaleX(0.8) scaleY(0.72) rotate(-22deg);
-    opacity: 0;
-  }
-  100% {
-    transform: translate3d(0, 36px, 0) scaleX(0.75) scaleY(0.65) rotate(-20deg);
-    opacity: 0;
-  }
+  0%, 55%, 100% { transform: rotate(-9deg); }
+  65% { transform: translateY(-2px) rotate(7deg); }
+  76% { transform: scale(1.05, .94) rotate(-13deg); }
 }
 
 .popover-menu {
@@ -993,12 +947,12 @@ button {
   height: 100%;
   background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%);
   transform: skewX(-18deg);
-  transition: left 0.55s ease;
+  transition: transform .55s ease;
   pointer-events: none;
 }
 
 .btn-cta:hover:not(:disabled)::before {
-  left: 150%;
+  transform: translateX(435%) skewX(-18deg);
 }
 
 .btn-cta:disabled {
@@ -1254,7 +1208,8 @@ button {
   aspect-ratio: 1;
   max-width: 490px;
   border: 2px dashed rgba(6, 182, 212, 0.22);
-  animation: none;
+  animation: spinHudSlow 26s linear infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 .wheel-hud-ring-inner {
@@ -1262,7 +1217,8 @@ button {
   aspect-ratio: 1;
   max-width: 430px;
   border: 1px solid rgba(250, 204, 21, 0.16);
-  animation: none;
+  animation: spinHudSlow 18s linear reverse infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 .wheel-stage.is-spinning .wheel-hud-ring-outer {
@@ -1279,7 +1235,8 @@ button {
   filter: blur(26px);
   pointer-events: none;
   z-index: 0;
-  animation: none;
+  animation: pulseAura 3.4s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 .wheel-stage.is-spinning .wheel-ambient-glow {
@@ -1424,13 +1381,13 @@ button {
   height: 100%;
   background: linear-gradient(108deg, transparent 22%, rgba(255, 255, 255, 0.14) 50%, transparent 78%);
   transform: skewX(-18deg);
-  transition: left 0.65s ease;
+  transition: transform .65s ease;
   pointer-events: none;
   z-index: 4;
 }
 
 .case-card:hover .case-gloss-sweep {
-  left: 145%;
+  transform: translateX(410%) skewX(-18deg);
 }
 
 .case-top-pill {
@@ -1456,7 +1413,8 @@ button {
   border: 2px dashed var(--case-accent);
   opacity: 0.42;
   box-shadow: 0 0 20px var(--case-accent);
-  animation: holoPulse 3.2s ease-in-out 1;
+  animation: holoPulse 3.2s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
   pointer-events: none;
   z-index: 1;
 }
@@ -1474,8 +1432,9 @@ button {
   position: relative;
   z-index: 2;
   filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.62));
-  animation: caseLevitate 3.8s ease-in-out var(--float-delay) 1;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), filter 0.25s;
+  animation: caseLevitate 3.8s ease-in-out var(--float-delay, 0s) infinite;
+  animation-play-state: var(--ambient-state, running);
+  transition: scale .25s cubic-bezier(.22, 1, .36, 1);
 }
 
 @keyframes caseLevitate {
@@ -1485,8 +1444,7 @@ button {
 
 .case-card:hover .case-asset-img,
 .case-card:hover .case-svg-wrap {
-  animation-play-state: paused;
-  transform: translateY(-10px) scale(1.08);
+  scale: 1.08;
   filter: drop-shadow(0 20px 26px rgba(0, 0, 0, 0.68)) drop-shadow(0 0 18px var(--case-accent));
 }
 
@@ -1816,8 +1774,8 @@ button {
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.48), 0 0 22px -6px var(--r-color);
 }
 
-.drop-slot-card[data-rarity="MYTHIC"]::after,
-.drop-slot-card[data-rarity="LEGENDARY"]::after {
+.contents-grid .drop-slot-card[data-rarity="MYTHIC"]::after,
+.contents-grid .drop-slot-card[data-rarity="LEGENDARY"]::after {
   content: '';
   position: absolute;
   top: 0;
@@ -1826,14 +1784,15 @@ button {
   height: 100%;
   background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.22) 50%, transparent 80%);
   transform: skewX(-18deg);
-  animation: none;
+  animation: holoShimmer 3.8s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
   pointer-events: none;
   z-index: 3;
 }
 
 @keyframes holoShimmer {
-  0%, 60% { left: -130%; }
-  100% { left: 160%; }
+  0%, 60% { transform: translateX(0) skewX(-18deg); }
+  100% { transform: translateX(415%) skewX(-18deg); }
 }
 
 .drop-slot-visual {
@@ -1920,7 +1879,8 @@ button {
     transparent 14deg 30deg
   );
   will-change: transform;
-  animation: spinRays 18s linear 1;
+  animation: spinRays 18s linear infinite;
+  animation-play-state: var(--ambient-state, running);
   pointer-events: none;
   z-index: 0;
 }
@@ -1936,7 +1896,8 @@ button {
     rgba(255, 255, 255, 0.07) 0deg 8deg,
     transparent 8deg 30deg
   );
-  animation: spinRays 26s linear 1 reverse;
+  animation: spinRays 26s linear infinite reverse;
+  animation-play-state: var(--ambient-state, running);
 }
 
 .win-shockwave {
@@ -2004,7 +1965,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: floatWinAsset 2.4s ease-in-out 1;
+  animation: floatWinAsset 2.4s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 .win-asset-slot .asset-img,
@@ -2020,7 +1982,8 @@ button {
   max-height: 138px;
   border-radius: 12px;
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.68), 0 0 36px rgba(var(--r-rgb), 0.78);
-  animation: banknoteGlowTilt 3s ease-in-out 1;
+  animation: banknoteGlowTilt 3s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 @keyframes banknoteGlowTilt {
@@ -3259,7 +3222,8 @@ body.projector-mode .team-member-btn {
   background: var(--bc, #FACC15);
   box-shadow: 0 0 10px var(--bc, #FACC15), 0 0 18px var(--bc, #FACC15);
   opacity: 0.92;
-  animation: none;
+  animation: garlandTwinkle 1.65s ease-in-out var(--bd,0s) alternate infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 .g-bulb::before {
@@ -3283,7 +3247,8 @@ body.projector-mode .team-member-btn {
   line-height: 1;
   color: #67E8F9;
   text-shadow: 0 0 12px rgba(56, 189, 248, 0.9);
-  animation: flakeSpin 14s linear 1;
+  animation: flakeSpin 14s linear infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 @keyframes flakeSpin {
@@ -3491,6 +3456,7 @@ body.projector-mode .team-member-btn {
   box-shadow: 0 6px 20px rgba(250, 204, 21, 0.6);
   pointer-events: none;
   animation: tourPointerBob 0.9s ease-in-out infinite alternate;
+  animation-play-state: var(--ambient-state, running);
 }
 
 .tour-pointer.point-up::before {
@@ -3744,12 +3710,12 @@ body.projector-mode .team-member-btn {
   min-width: 0;
   padding: 16px 20px;
   font-size: 17px;
-  animation: none;
+  position: relative;
 }
 
 @keyframes ctaPulseGlow {
-  0%, 100% { box-shadow: 0 5px 0 var(--yellow-edge), 0 10px 26px rgba(250, 204, 21, 0.28); }
-  50% { box-shadow: 0 5px 0 var(--yellow-edge), 0 14px 38px rgba(250, 204, 21, 0.54); }
+  0%, 100% { opacity: .28; transform: scale(.99); }
+  50% { opacity: .95; transform: scale(1.015); }
 }
 
 .wheel-options-stack {
@@ -3964,7 +3930,8 @@ body.projector-mode .wheel-recent-card {
     #FACC15,
     var(--r-color)
   );
-  animation: none;
+  animation: spinBorderRot 6s linear infinite;
+  animation-play-state: var(--ambient-state, running);
   will-change: transform;
   z-index: 0;
 }
@@ -4031,7 +3998,8 @@ body.projector-mode .wheel-recent-card {
     transparent 100%
   );
   will-change: transform;
-  animation: none;
+  animation: holoFoilSweep 3.8s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
   pointer-events: none;
   z-index: 2;
 }
@@ -4058,7 +4026,8 @@ body.projector-mode .wheel-recent-card {
 
 .win-asset-slot {
   will-change: transform;
-  animation: none;
+  animation: float3DAsset 3s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 @keyframes float3DAsset {
@@ -4078,7 +4047,8 @@ body.projector-mode .wheel-recent-card {
   background: radial-gradient(circle, rgba(var(--r-rgb), 0.5) 0%, rgba(var(--r-rgb), 0.12) 48%, transparent 72%);
   transform: rotateX(74deg);
   will-change: transform;
-  animation: none;
+  animation: portalSpin3D 8s linear infinite;
+  animation-play-state: var(--ambient-state, running);
   pointer-events: none;
   z-index: 1;
 }
@@ -4115,7 +4085,8 @@ body.projector-mode .wheel-recent-card {
 }
 
 .win-gyro-ring-1 {
-  animation: none;
+  animation: gyroOrbitA 7s linear infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 .win-gyro-ring-2 {
@@ -4123,7 +4094,8 @@ body.projector-mode .wheel-recent-card {
   height: 216px;
   border-color: rgba(250, 204, 21, 0.75);
   border-style: dashed;
-  animation: none;
+  animation: gyroOrbitB 10s linear infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 @keyframes gyroOrbitA {
@@ -4777,7 +4749,8 @@ body[data-arena-mode="student"] #case-legendary-badge {
 .grant-ticket-visual .case-svg-wrap {
   width: 64px;
   height: 64px;
-  animation: none;
+  animation: caseLevitate 3s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 
 .grant-ticket-info {
@@ -5413,6 +5386,7 @@ button[aria-busy="true"]::after {
   border-right-color: #0369a1;
   border-radius: 50%;
   animation: request-spin .75s linear infinite;
+  animation-play-state: var(--ambient-state, running);
 }
 @keyframes request-spin { to { transform: rotate(360deg); } }
 
@@ -5468,6 +5442,161 @@ button[aria-busy="true"]::after {
   .student-shell .win-asset-slot { max-width: 100%; }
   .board-big-code { font-size: 54px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+
+/* Непрерывное движение управляется отдельно от открытия модалок и показа результата. */
+.motion-paused { --ambient-state: paused; }
+.eco-toggle {
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  margin-inline: 8px 0;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  border: 1px solid #293852;
+  color: #a4b8d2;
+  background: #10192b;
+  flex: none;
+}
+.eco-toggle[aria-pressed="true"] { color: #6ee7b7; background: #10332f; border-color: #34d399; }
+.live-controls { padding-block: 3px 1px; }
+.live-filter-btn { min-height: 44px; padding-block: 0; }
+.live-track-wrap { mask-image: linear-gradient(90deg, transparent, black 14px, black calc(100% - 14px), transparent); }
+.live-track { flex: none; width: max-content; overflow: visible; }
+.live-track.is-moving {
+  animation: liveScroll var(--period) linear infinite;
+  animation-play-state: var(--ambient-state, running);
+}
+@keyframes liveScroll {
+  to { transform: translate3d(var(--travel), 0, 0); }
+}
+.is-eco .live-track-wrap { overflow-x: auto; scrollbar-width: none; }
+.is-eco .live-track.is-moving { transform: none !important; }
+.is-eco .live-track [data-copy] { display: none; }
+.nav-tab { white-space: nowrap; }
+.nav-tab.active { background: linear-gradient(0deg, #06b6d425, transparent 90%); }
+.nav-tab.active::after { box-shadow: 0 -2px 14px #22d3ee80; }
+.stat-tile, .classroom-col, .case-card, .entry-card, .wheel-controls-card, .proj-drop-row {
+  border-top-color: color-mix(in srgb, var(--border) 68%, white);
+  box-shadow: var(--shadow-card), inset 0 1px 0 #ffffff0d;
+}
+.stat-value { transform-origin: left center; }
+.classroom-bulk-bar .switch-control { min-height: 44px; }
+body:has(#tutor-bar-active:not([hidden])) #hdr-group-count { display: none; }
+@media (max-width: 760px) {
+  .entry-shell .entry-top-bar button { min-height: 44px; }
+  .arena-main button, .arena-main select, .arena-main .switch-control, .drawer button { min-height: 44px; min-width: 44px; }
+  .student-shell .nick-panel-form { flex-wrap: wrap; }
+  .nick-panel-form input { width: 100%; }
+}
+.case-card { background-image: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--case-accent) 15%, transparent), transparent 67%); }
+.claim-log-row, .proj-drop-row { background-image: linear-gradient(100deg, rgba(var(--r-rgb), .12), transparent 80%); }
+.classroom-player-row, .claim-log-row {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 68px;
+  animation: rosterIn .28s ease-out;
+}
+@keyframes rosterIn { from { opacity: .2; transform: translateY(5px); } }
+.is-eco :is(.classroom-player-row, .claim-log-row, .live-card.is-new) { animation-duration: .01ms; }
+:is(.cp-grant-btn, .claim-toggle-btn, .hdr-btn, .eco-toggle, .grant-open-btn, .live-filter-btn, .student-tab-btn, .tutor-room-bar button) {
+  transition: transform .16s ease-out, opacity .16s ease-out;
+}
+@media (hover: hover) {
+  :is(.cp-grant-btn, .claim-toggle-btn, .hdr-btn, .eco-toggle, .grant-open-btn, .live-filter-btn, .student-tab-btn, .tutor-room-bar button):enabled:hover { transform: translateY(-2px); }
+}
+:is(.cp-grant-btn, .claim-toggle-btn, .hdr-btn, .eco-toggle, .grant-open-btn, .live-filter-btn, .student-tab-btn, .tutor-room-bar button):enabled:active { transform: scale(.96); }
+button[aria-busy="true"] { opacity: .82; }
+:is(.tutor-room-bar, .classroom-active-body, .student-shell, .entry-shell, .header-right, .room-modal-overlay) :is(button, select, input:not([type="checkbox"])) {
+  min-height: 44px;
+  min-width: 44px;
+}
+.tutor-room-bar button, .header-right button { white-space: nowrap; }
+.grant-ticket-card {
+  background: radial-gradient(circle at 12% 65%, color-mix(in srgb, var(--case-accent) 29%, transparent), transparent 43%), #0b1429;
+  box-shadow: inset 0 1px #ffffff38, 0 6px 24px color-mix(in srgb, var(--case-accent) 17%, transparent);
+}
+.grant-ticket-visual :is(img, .case-svg-wrap) { filter: drop-shadow(0 6px 10px var(--case-accent)); }
+.grant-open-btn {
+  position: relative;
+  color: #301b02;
+  background: linear-gradient(155deg, #fff4ad, #facc15 48%, #fb923c);
+  font-weight: 900;
+  letter-spacing: .04em;
+  box-shadow: inset 0 1px #fff, 0 4px #ac5609;
+}
+.grant-open-btn:not([aria-busy])::after, .wheel-spin-cta:not([aria-busy])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 4px 24px #fbbf247a, inset 0 1px 2px #fff9;
+  pointer-events: none;
+  animation: ctaPulseGlow 2.6s ease-in-out infinite;
+  animation-play-state: var(--ambient-state, running);
+}
+.proj-spotlight-card {
+  max-width: min(940px, 85vw);
+  padding: clamp(18px, 4vh, 48px) 4vw;
+  box-shadow: inset 0 2px 0 #ffffff50, 0 0 6vw rgba(var(--r-rgb), .52), 0 24px 80px #0009;
+  overflow-wrap: anywhere;
+}
+.proj-spot-who { font-size: clamp(24px, 4.8vh, 54px); line-height: 1.15; }
+.proj-spot-title { font-size: clamp(30px, 6.7vh, 76px); line-height: 1.08; color: white; text-shadow: 0 0 25px rgba(var(--r-rgb), .85); }
+.proj-spot-visual { height: 26vh; }
+.proj-spot-visual img, .proj-spot-visual .asset-svg-wrap { max-height: 24vh; object-fit: contain; }
+@media (max-width: 1640px) {
+  .hdr-btn-label { display: none; }
+  .nav-tab { padding-inline: 10px; }
+}
+@media (max-width: 1380px) {
+  .nav-tab { padding-inline: 7px; }
+  .hdr-group-btn { justify-content: center; }
+  .btn-projector-hdr span, .hdr-group-text { display: none; }
+  .tutor-room-bar { gap: 6px; padding: 6px 10px; }
+  .tutor-bar-active, .tutor-bar-left { gap: 5px; }
+}
+@media (max-width: 1180px) {
+  .portal-header { flex-wrap: wrap; height: auto; padding-block: 9px 0; }
+  .header-tabs { order: 3; width: 100%; height: 46px; }
+  .nav-tab { flex: 1; justify-content: center; }
+}
+@media (max-width: 760px) {
+  .live-controls { width: 155px; padding-inline: 5px; }
+  .live-filter-btn { padding-inline: 3px; min-width: 44px; }
+  .live-online { font-size: 10px; }
+  .eco-toggle { margin-left: 4px; }
+  .header-left, .header-right { width: 100%; justify-content: center; }
+  .portal-header { position: relative; padding-inline: 6px; }
+  .header-tabs { gap: 1px; }
+  .nav-tab { flex-direction: column; font-size: 11px; gap: 2px; padding: 0; }
+  .header-right { gap: 3px; }
+  .header-right button { padding: 0 5px; justify-content: center; }
+  .tutor-bar-active, .tutor-bar-left, .tutor-bar-create { width: 100%; min-width: 0; justify-content: center; }
+  .tutor-bar-create select { max-width: 100%; }
+  .arena-main, .stats-strip { padding: 10px; gap: 8px; }
+  .stat-tile, .classroom-col { min-width: 0; padding: 10px; }
+  .stat-tile { flex-wrap: wrap; gap: 4px; }
+  .stat-value { font-size: 15px; }
+  .classroom-columns, .wheel-arena-grid, .cases-grid { grid-template-columns: minmax(0, 1fr); }
+  .classroom-player-row { flex-direction: column; align-items: stretch; }
+  .cp-actions { flex-wrap: wrap; }
+  .cp-grant-btn { flex: 1; padding-inline: 4px; }
+  .classroom-player-row { contain-intrinsic-block-size: auto 118px; }
+  .student-shell .grant-open-btn { min-height: 50px; font-size: 15px; }
+  .student-shell .grant-ticket-visual { flex-basis: 80px; height: 80px; }
+  .student-shell .grant-ticket-visual img { width: 80px; height: 80px; }
+  .contents-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .section-head-row, .contents-header, .case-active-title, .roulette-cta-row { flex-wrap: wrap; }
+  .bulk-left, .bulk-right { width: 100%; justify-content: center; }
+  .bulk-left > * { width: 100%; }
+  .student-header-left { justify-content: center; }
+  .student-tabs { width: 100%; justify-content: center; }
+  .student-header { row-gap: 8px; }
+  .student-name-pill { max-width: 100%; }
+  .student-tabs { order: 3; }
+  .tutor-bar-active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+  .tutor-bar-active > * { text-align: center; justify-content: center; justify-self: stretch; }
+  .tutor-bar-active button { padding-inline: 5px; }
+  .tutor-bar-active > :last-child { grid-column: 1 / -1; }
+  .cp-name, .claim-log-title { overflow-wrap: anywhere; }
 }

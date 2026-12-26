@@ -69,9 +69,14 @@
     return present.filter(function (s) { return excluded.indexOf(s.id) === -1; });
   }
 
+  var wheelLabels = new Map();
+  var stageSize = { width: 0, height: 0 };
+
   function resizeCanvas() {
     if (!canvas || !stageEl) return;
     var rect = stageEl.getBoundingClientRect();
+    stageSize = rect;
+    wheelLabels.clear();
     var size = Math.floor(Math.min(rect.width - 28, rect.height - 62));
     if (size < 250) size = 250;
     canvasSize = size;
@@ -108,8 +113,8 @@
   }
 
   function spawnWheelConfetti() {
-    if (!stageEl) return;
-    var rect = stageEl.getBoundingClientRect();
+    if (!stageEl || document.documentElement.classList.contains('motion-paused')) return;
+    var rect = stageSize;
     var cols = ['#FACC15', '#06B6D4', '#EC4899', '#A855F7', '#34D399', '#FFFFFF'];
     for (var i = 0; i < 85; i++) {
       var a = Math.random() * Math.PI * 2;
@@ -270,12 +275,17 @@
       ctx.shadowColor = 'rgba(5, 10, 16, 0.85)';
       ctx.shadowBlur = 6;
 
-      var label = String(pool[i].name || '');
-      var maxTextW = wheelR * 0.66;
-      while (label.length > 3 && ctx.measureText(label).width > maxTextW) {
-        label = label.slice(0, -1);
+      var name = String(pool[i].name || '');
+      var cacheKey = baseFont + ':' + name;
+      var label = wheelLabels.get(cacheKey);
+      if (label === undefined) {
+        label = name;
+        var maxTextW = wheelR * .66;
+        while (label.length > 3 && ctx.measureText(label).width > maxTextW) label = label.slice(0, -1);
+        if (label !== name) label = label.slice(0, -1) + '..';
+        if (wheelLabels.size >= 256) wheelLabels.clear();
+        wheelLabels.set(cacheKey, label);
       }
-      if (label !== pool[i].name) label = label.slice(0, -1) + '..';
       ctx.fillText(label, wheelR - 18, 0);
       ctx.restore();
     }
@@ -399,7 +409,7 @@
 
   function drawFxOverlay() {
     if (!fxCtx || !fxCanvas || confetti.length === 0) return;
-    var rect = stageEl.getBoundingClientRect();
+    var rect = stageSize;
     fxCtx.clearRect(0, 0, rect.width, rect.height);
     for (var i = confetti.length - 1; i >= 0; i--) {
       var p = confetti[i];
@@ -460,6 +470,11 @@
   });
 
   function celebrate(now) {
+    if (document.documentElement.classList.contains('is-eco')) {
+      confetti.length = sparks.length = 0;
+      if (fxCtx) fxCtx.clearRect(0, 0, stageSize.width, stageSize.height);
+      return;
+    }
     drawFxOverlay();
     draw(now);
     if (confetti.length || sparks.length || now < winCelebrationUntil) scheduleFrame(celebrate);
@@ -485,6 +500,7 @@
     hideOverlay();
     spinning = true;
     spinningPool = pool;
+    window.KiberArena.Audio.prepareWin('WHEEL');
     if (stageEl) stageEl.classList.add('is-spinning');
     updateControls();
 
@@ -523,7 +539,7 @@
         pointerAngle = -0.48 - speedRatio * 0.26;
         pointerVel = 0;
         window.KiberArena.Audio.playWheelTick(speedRatio);
-        if (speedRatio > 0.14) {
+        if (speedRatio > 0.14 && !document.documentElement.classList.contains('is-eco')) {
           spawnPegSparks(canvasSize / 2, 26);
         }
       }
@@ -551,7 +567,7 @@
         var finalIdx = getIndexUnderPointer(currentAngle, count);
         var winner = pool[finalIdx >= 0 ? finalIdx : winnerIdx];
         onSpinFinished(winner);
-        scheduleFrame(celebrate);
+        if (!document.documentElement.classList.contains('is-eco')) scheduleFrame(celebrate);
       }
     }
 
