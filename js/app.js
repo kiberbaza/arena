@@ -714,7 +714,7 @@
     });
   }
 
-  /* Легкий 60 FPS новогодний снегопад на фоновом Canvas */
+  // Статичный снег перерисовывается только при изменении размера.
   function initSnowfall() {
     var canvas = document.getElementById('snow-canvas');
     if (!canvas) return;
@@ -730,53 +730,34 @@
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      frame();
     }
-
-    resize();
-    window.addEventListener('resize', resize);
-
-    var count = 58;
+    w = window.innerWidth;
+    h = window.innerHeight;
+    var count = 32;
     for (var i = 0; i < count; i++) {
       flakes.push({
         x: Math.random() * w,
         y: Math.random() * h,
         r: 1.2 + Math.random() * 2.8,
-        vy: 0.35 + Math.random() * 0.9,
-        vx: (Math.random() - 0.5) * 0.35,
-        phase: Math.random() * Math.PI * 2,
         alpha: 0.22 + Math.random() * 0.55
       });
     }
 
     function frame() {
-      var winOv = document.getElementById('case-win-overlay');
-      if (winOv && !winOv.hidden) {
-        requestAnimationFrame(frame);
-        return;
-      }
       ctx.clearRect(0, 0, w, h);
       var isLight = document.documentElement.getAttribute('data-theme') === 'light';
       var col = isLight ? '14, 165, 233' : '224, 242, 254';
       for (var j = 0; j < flakes.length; j++) {
         var f = flakes[j];
-        f.phase += 0.014;
-        f.x += f.vx + Math.sin(f.phase) * 0.35;
-        f.y += f.vy;
-        if (f.y > h + 8) {
-          f.y = -8;
-          f.x = Math.random() * w;
-        }
-        if (f.x < -10) f.x = w + 10;
-        if (f.x > w + 10) f.x = -10;
-
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(' + col + ',' + f.alpha.toFixed(2) + ')';
         ctx.fill();
       }
-      requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
+    resize();
+    window.addEventListener('resize', resize);
   }
 
   function bootstrap() {

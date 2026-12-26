@@ -47,41 +47,43 @@
     } catch (e) {}
   }
 
-  function initPools() {
-    var keys = Object.keys(SOUND_FILES);
-    for (var i = 0; i < keys.length; i++) {
-      var k = keys[i];
-      var cfg = SOUND_FILES[k];
-      var list = [];
-      for (var p = 0; p < cfg.poolSize; p++) {
-        var a = new Audio();
-        a.preload = 'auto';
-        a.src = cfg.src;
-        list.push(a);
-      }
-      pools[k] = { nodes: list, cursor: 0, gain: cfg.gain };
+  var context = null;
+  var buffers = new Map();
+  var winGeneration = 0;
+  var sources = new Set();
+
+  function decode(key) {
+    if (!buffers.has(key)) {
+      buffers.set(key, fetch(SOUND_FILES[key].src)
+        .then(function (res) {
+          if (!res.ok) throw new Error('Audio HTTP ' + res.status);
+          return res.arrayBuffer();
+        })
+        .then(function (bytes) { return context.decodeAudioData(bytes); })
+        .catch(function () { return null; }));
     }
+    return buffers.get(key);
   }
 
   function unlock() {
+    var AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (context && context.state === 'suspended') context.resume().catch(function () {});
     if (unlocked) return;
     unlocked = true;
+    if (location.protocol === 'file:' || !AudioContext) return;
     try {
-      var sample = pools.wheelTick && pools.wheelTick.nodes[0];
-      if (sample) {
-        sample.volume = 0;
-        var pr = sample.play();
-        if (pr && pr.then) {
-          pr.then(function () {
-            sample.pause();
-            sample.currentTime = 0;
-          }).catch(function () {});
-        }
-      }
-    } catch (e) {}
+      context = new AudioContext();
+      context.resume().catch(function () {});
+      decode('wheelTick');
+      decode('caseTick');
+    } catch (error) { context = null; }
   }
 
   function stopWinMusic() {
+    winGeneration++;
+    sources.forEach(function (source) {
+      if (source.isWin) source.stop();
+    });
     for (var t = 0; t < winTimers.length; t++) {
       clearTimeout(winTimers[t]);
     }
@@ -96,12 +98,39 @@
   }
 
   function playSample(key, playbackRate, extraGain, trackAsWin) {
-    if (muted || volume <= 0.001) return null;
-    var pool = pools[key];
-    if (!pool || !pool.nodes.length) return null;
+    if (muted || document.hidden || volume <= 0.001) return;
+    if (!context || context.state !== 'running') return playFallback(key, playbackRate, extraGain, trackAsWin);
+    var generation = winGeneration;
+    var start = performance.now();
+    decode(key).then(function (buffer) {
+      if (muted || document.hidden || (trackAsWin && generation !== winGeneration)) return;
+      if (!buffer) return playFallback(key, playbackRate, extraGain, trackAsWin);
+      if (!trackAsWin && performance.now() - start > 250) return;
+      var source = context.createBufferSource();
+      var gain = context.createGain();
+      source.buffer = buffer;
+      source.playbackRate.value = playbackRate;
+      source.isWin = trackAsWin;
+      gain.gain.value = Math.min(1, volume * SOUND_FILES[key].gain * extraGain);
+      source.connect(gain);
+      gain.connect(context.destination);
+      sources.add(source);
+      source.onended = function () {
+        sources.delete(source);
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start();
+    });
+  }
 
+  function playFallback(key, playbackRate, extraGain, trackAsWin) {
+    var cfg = SOUND_FILES[key];
+    var pool = pools[key] || (pools[key] = { nodes: [], cursor: 0, gain: cfg.gain });
+    var limit = Math.min(4, cfg.poolSize);
+    if (!pool.nodes[pool.cursor]) pool.nodes[pool.cursor] = new Audio(cfg.src);
     var node = pool.nodes[pool.cursor];
-    pool.cursor = (pool.cursor + 1) % pool.nodes.length;
+    pool.cursor = (pool.cursor + 1) % limit;
 
     try {
       node.pause();
@@ -191,7 +220,11 @@
 
   function setMuted(val) {
     muted = Boolean(val);
-    if (muted) stopWinMusic();
+    if (muted) {
+      stopWinMusic();
+      sources.forEach(function (source) { source.stop(); });
+      Object.values(pools).forEach(function (pool) { pool.nodes.forEach(function (node) { node.pause(); }); });
+    }
     try { localStorage.setItem('kiberarena_muted', muted ? '1' : '0'); } catch (e) {}
     return muted;
   }
@@ -217,7 +250,6 @@
   }
 
   loadSettings();
-  initPools();
 
   window.KiberArena.Audio = {
     unlock: unlock,

@@ -11,7 +11,10 @@
     LIVE_API_URL: 'https://functions.yandexcloud.net/d4e64n65g5qolcfp2kd0',
     ROOM_API_URL: 'https://functions.yandexcloud.net/d4e64n65g5qolcfp2kd0',
     ENABLE_LOCAL_ROOM_DEMO: true,
-    POLL_INTERVAL_MS: 2500,
+    TUTOR_POLL_MS: 3000,
+    ROOM_POLL_MS: 3750,
+    HEARTBEAT_MS: 25000,
+    ACTION_TIMEOUT_MS: 15000,
 
     /* Числовой ID счетчика Яндекс Метрики (например, '98765432').
        Подключается только при валидном числовом ID и протоколе http/https (никогда на file://). */
@@ -64,7 +67,7 @@
 
     /* Настройки LIVE-ленты и механик */
     LIVE_POLL_MS: 5000,
-    LIVE_TIMEOUT_MS: 4000,
+    LIVE_TIMEOUT_MS: 7000,
     LIVE_MAX_ITEMS: 40,
     DEFAULT_LEGENDARY_LIMIT: 1,
     ROULETTE_TOTAL_CARDS: 55,

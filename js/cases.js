@@ -123,9 +123,36 @@
     return html;
   }
 
+  function caseList() {
+    return viewOnlyMode ? window.KiberArena.PRESETS.DEFAULT_CASES : window.KiberArena.Storage.getCases();
+  }
+
+  function lookupCase(id) {
+    return caseList().find(function (c) { return c.id === id; });
+  }
+
+  var pendingTick = null;
+  var burstTimers = [];
+  function scheduleTick(tick) {
+    pendingTick = tick;
+    if (!document.hidden) spinRaf = requestAnimationFrame(function (now) {
+      spinRaf = pendingTick = null;
+      tick(now);
+    });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (spinRaf) cancelAnimationFrame(spinRaf);
+      if (tiltRaf) cancelAnimationFrame(tiltRaf);
+      spinRaf = tiltRaf = null;
+      stopConfetti();
+    } else if (pendingTick) scheduleTick(pendingTick);
+  });
+
   function renderShowcase() {
     if (!showcaseGrid) return;
-    var cases = window.KiberArena.Storage.getCases();
+    var cases = caseList();
     var html = '';
 
     for (var i = 0; i < cases.length; i++) {
@@ -258,7 +285,7 @@
 
   function openCase(caseId) {
     if (spinning) return;
-    var c = window.KiberArena.Storage.getCaseById(caseId);
+    var c = lookupCase(caseId);
     if (!c) return;
     activeCaseId = c.id;
 
@@ -362,6 +389,8 @@
     window.KiberArena.Audio.unlock();
 
     if (opts && opts.forcedCaseId) {
+      var serverCase = window.KiberArena.PRESETS.DEFAULT_CASES.find(function (c) { return c.id === opts.forcedCaseId; });
+      if (!serverCase || !serverCase.items.some(function (it) { return it.id === opts.forcedWinningItemId; })) return false;
       activeServerSpin = opts;
       openCase(opts.forcedCaseId);
     } else {
@@ -373,7 +402,7 @@
       }
     }
 
-    var caseObj = window.KiberArena.Storage.getCaseById(activeCaseId);
+    var caseObj = serverCase || lookupCase(activeCaseId);
     if (!caseObj || !caseObj.items || caseObj.items.length === 0) {
       activeServerSpin = null;
       return;
@@ -418,9 +447,10 @@
     /* 3. Измерение точной геометрии карточек (работает и в обычном, и в проекторном режиме) */
     var firstCard = rouletteTrack.querySelector('.drop-slot-card');
     var cardWidth = firstCard ? firstCard.offsetWidth : 160;
-    var gap = 10;
+    var trackStyle = getComputedStyle(rouletteTrack);
+    var gap = parseFloat(trackStyle.columnGap) || 10;
     var stride = cardWidth + gap;
-    var paddingLeft = 10;
+    var paddingLeft = parseFloat(trackStyle.paddingLeft) || 0;
     var viewportWidth = rouletteViewport ? rouletteViewport.clientWidth : 900;
     var winIndex = window.KiberArena.CONFIG.ROULETTE_WIN_INDEX || 44;
 
@@ -454,7 +484,7 @@
       }
 
       if (t < 1) {
-        spinRaf = requestAnimationFrame(tick);
+        scheduleTick(tick);
       } else {
         spinning = false;
         var finishedOpts = activeServerSpin;
@@ -471,7 +501,8 @@
       }
     }
 
-    spinRaf = requestAnimationFrame(tick);
+    scheduleTick(tick);
+    return true;
   }
 
   function onCaseFinished(caseObj, winnerItem, serverOpts) {
@@ -532,6 +563,7 @@
     winOverlay.setAttribute('data-rarity', rKey);
     winCard.setAttribute('data-rarity', rKey);
 
+    pendingBonusGrantAction = null;
     pendingBonusGrantAction = null;
     var bonusGrant = (serverOpts && serverOpts.bonusGrant) || null;
 
@@ -641,6 +673,8 @@
 
   /* Легкий 60 FPS Canvas частиц и салюта (оптимизировано для ноутбуков и проекторов) */
   function launchConfetti(rarityKey) {
+    if (document.hidden) return;
+    stopConfetti();
     if (!confettiCanvas) return;
     confettiCtx = confettiCanvas.getContext('2d');
     var w = window.innerWidth;
@@ -691,26 +725,26 @@
       spawnBurst(w * 0.5, h * 0.46, 52, 0.95, 5.0);
     } else if (isMythic) {
       spawnBurst(w * 0.5, h * 0.45, 68, 1.12, 5.4);
-      setTimeout(function () {
+      burstTimers.push(setTimeout(function () {
         if (winOverlay && !winOverlay.hidden) {
           spawnBurst(w * 0.26, h * 0.52, 32, 1.0, 5.8);
           spawnBurst(w * 0.74, h * 0.52, 32, 1.0, 5.8);
         }
-      }, 220);
+      }, 220));
     } else if (isLegendary) {
       spawnBurst(w * 0.5, h * 0.45, 95, 1.28, 5.8);
-      setTimeout(function () {
+      burstTimers.push(setTimeout(function () {
         if (winOverlay && !winOverlay.hidden) {
           spawnBurst(w * 0.24, h * 0.34, 48, 1.1, 5.0);
           spawnBurst(w * 0.76, h * 0.34, 48, 1.1, 5.0);
         }
-      }, 320);
-      setTimeout(function () {
+      }, 320));
+      burstTimers.push(setTimeout(function () {
         if (winOverlay && !winOverlay.hidden) {
           spawnBurst(w * 0.38, h * 0.24, 38, 0.95, 3.2);
           spawnBurst(w * 0.62, h * 0.24, 38, 0.95, 3.2);
         }
-      }, 680);
+      }, 680));
     }
 
     if (confettiRaf) cancelAnimationFrame(confettiRaf);
@@ -744,6 +778,7 @@
       if (alive > 0) {
         confettiRaf = requestAnimationFrame(step);
       } else {
+        confettiRaf = null;
         confettiCtx.clearRect(0, 0, w, h);
       }
     }
@@ -751,6 +786,9 @@
   }
 
   function stopConfetti() {
+    burstTimers.forEach(clearTimeout);
+    burstTimers = [];
+    confettiParticles = [];
     if (confettiRaf) {
       cancelAnimationFrame(confettiRaf);
       confettiRaf = null;
@@ -791,7 +829,7 @@
     /* Плавный GPU-наклон 3D-сцены через rAF (не конфликтует с анимацией входа карточки) */
     if (winOverlay && winScene) {
       winOverlay.addEventListener('mousemove', function (ev) {
-        if (winOverlay.hidden) return;
+        if (document.hidden || winOverlay.hidden) return;
         var nx = (ev.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
         var ny = (ev.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
         targetRx = Math.max(-7, Math.min(7, -ny * 6));
@@ -821,7 +859,7 @@
       var cur = Boolean(window.KiberArena.Storage.getSettings().showChances);
       window.KiberArena.Storage.updateSetting('showChances', !cur);
       if (activeCaseId) {
-        renderCaseContents(window.KiberArena.Storage.getCaseById(activeCaseId));
+        renderCaseContents(lookupCase(activeCaseId));
       }
     });
 
@@ -846,7 +884,7 @@
         renderShowcase();
         updateLegendaryBadge();
         if (activeCaseId) {
-          var c = window.KiberArena.Storage.getCaseById(activeCaseId);
+          var c = lookupCase(activeCaseId);
           if (c) renderCaseContents(c);
         }
       }

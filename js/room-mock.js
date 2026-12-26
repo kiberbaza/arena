@@ -15,12 +15,6 @@
   var REVEAL_DELAY_MS = 4500;
   var UPGRADE_MAP = { basic: 'gold', gold: 'boss', team: 'boss', boss: 'boss' };
 
-  var PROFANITY_ROOTS = [
-    'хуй', 'хуя', 'хуе', 'хуи', 'пизд', 'еба', 'ебл', 'ебн', 'ёба', 'ёбн',
-    'бляд', 'блят', 'сука', 'сучк', 'мудак', 'мудил', 'пидор', 'пидар',
-    'гандон', 'шлюх', 'залуп', 'дроч', 'херн', 'наху', 'поху',
-    'fuck', 'shit', 'bitch', 'dick', 'cunt', 'nigg', 'porn', 'slut', 'whore'
-  ];
 
   var channel = null;
   var listeners = [];
@@ -124,35 +118,11 @@
     return Math.random();
   }
 
-  function sanitizeDisplayName(raw, fallback) {
-    var def = fallback === undefined ? 'Кибергерой' : fallback;
-    var cleaned = String(raw || '')
-      .replace(/[\r\n\t]+/g, ' ')
-      .replace(/[^\p{L}\p{N}\s_-]/gu, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 20);
-    if (!cleaned) return def;
-
-    var normalized = cleaned
-      .toLowerCase()
-      .replace(/[0]/g, 'о')
-      .replace(/[3]/g, 'з')
-      .replace(/[4]/g, 'ч')
-      .replace(/[6]/g, 'б')
-      .replace(/[\s_-]+/g, '');
-
-    for (var i = 0; i < PROFANITY_ROOTS.length; i++) {
-      if (normalized.indexOf(PROFANITY_ROOTS[i]) !== -1) {
-        return def;
-      }
-    }
-    return cleaned;
-  }
+  var sanitizeDisplayName = window.KiberArena.Profanity.sanitizeDisplayName;
 
   function sanitizeFirstWord(raw) {
-    var first = String(raw || '').trim().split(/\s+/)[0] || '';
-    return sanitizeDisplayName(first, 'Кибергерой');
+    var text = String(raw || '').trim().slice(0, 100);
+    return sanitizeDisplayName(window.KiberArena.Profanity.inappropriate(text) ? text : text.split(/\s+/)[0], 'Кибергерой');
   }
 
   function sanitizeRoomCode(raw) {
@@ -288,7 +258,7 @@
       if (clean && !seen[low]) {
         seen[low] = true;
         presetNames.push(clean);
-        if (presetNames.length >= 30) break;
+        if (presetNames.length >= 100) break;
       }
     }
 
@@ -304,7 +274,7 @@
       }
     }
     if (!roomCode) {
-      roomCode = String(1000 + Math.floor(secureRandomFloat() * 9000));
+      return { response: errResp(503, 'Все выбранные коды заняты. Попробуй еще раз') };
     }
 
     var tutorToken = 'tt-' + randomHex(12);
@@ -421,7 +391,7 @@
 
       var elapsedSeen = now - (me.lastSeenAt || 0);
       var wasOffline = elapsedSeen > PLAYER_ONLINE_MS;
-      var shouldTouch = wasOffline || elapsedSeen >= 15000;
+      var shouldTouch = wasOffline || elapsedSeen >= 25000;
       if (shouldTouch) {
         me.lastSeenAt = now;
       }
@@ -629,7 +599,7 @@
     var allowLegendary = (Number(room.legendaryUsed) || 0) < (Number(room.legendaryLimit) || 0);
     var winningItem = rollCaseItem(caseObj, allowLegendary);
     var revealAt = now + REVEAL_DELAY_MS;
-    var dropId = 'rd-' + now.toString(36) + '-' + randomHex(4);
+    var dropId = 'rd-' + grantId;
     var displayName = player.nickname || player.realName;
     var unlocksNick = winningItem.title === 'Свой ник на Арене';
     var isReroll = winningItem.title === 'Реролл';
@@ -895,7 +865,9 @@
         store.rev = (Number(store.rev) || 0) + 1;
         lastSeenRev = Math.max(lastSeenRev, store.rev);
       }
-      writeStore(store);
+      if (!writeStore(store)) {
+        return errResp(507, 'Нет места для данных комнаты. Проверь хранилище браузера');
+      }
       if (outcome.broadcast) {
         broadcastUpdate(outcome.roomCode || '', store.rev);
       }

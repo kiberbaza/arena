@@ -12,7 +12,7 @@
 
   var clientId = '';
   var drops = [];
-  var seenIds = {};
+  var seenIds = Object.create(null);
   var onlineCount = 1;
   var activeFilter = 'all'; /* 'all' | 'top' | 'class' */
   var pollTimer = null;
@@ -41,9 +41,7 @@
   }
 
   function sanitizeFirstWord(name) {
-    var clean = String(name || '').trim().split(/\s+/)[0] || '';
-    clean = clean.replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, 20);
-    return clean || 'Кибергерой';
+    return window.KiberArena.Profanity.sanitizeDisplayName(String(name || '').trim().split(/\s+/)[0]);
   }
 
   function escapeHtml(str) {
@@ -130,7 +128,7 @@
   function mergeDrops(incoming, notifyNew) {
     var maxItems = window.KiberArena.CONFIG.LIVE_MAX_ITEMS || 40;
     var hasExternalNew = false;
-    var newIdSet = {};
+    var newIdSet = Object.create(null);
 
     for (var i = 0; i < incoming.length; i++) {
       var d = incoming[i];
@@ -145,6 +143,7 @@
       }
     }
 
+    if (!Object.keys(newIdSet).length) return;
     drops.sort(function (a, b) {
       return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
     });
@@ -152,6 +151,9 @@
       drops.length = maxItems;
     }
 
+    seenIds = Object.create(null);
+    drops.forEach(function (item) { seenIds[item.id] = true; });
+    if (!Object.keys(newIdSet).some(function (id) { return seenIds[id]; })) return;
     saveLocalDrops();
     render(newIdSet);
 
@@ -190,6 +192,9 @@
       return true;
     });
 
+    var signature = JSON.stringify([activeFilter, filtered]);
+    if (signature === lastRendered) return;
+    lastRendered = signature;
     if (filtered.length === 0) {
       var emptyMsg = activeFilter === 'class'
         ? 'Откройте первый кейс на этом уроке - дроп сразу появится здесь'
@@ -198,17 +203,26 @@
       return;
     }
 
-    var html = '';
-    for (var i = 0; i < filtered.length; i++) {
-      var d = filtered[i];
-      html += buildDropCardHtml(d, Boolean(newIdSet && newIdSet[d.id]));
-    }
-    trackEl.innerHTML = html;
+    var previous = new Map();
+    Array.from(trackEl.children).forEach(function (card) { previous.set(card.dataset.dropId, card); });
+    filtered.forEach(function (drop, index) {
+      var card = previous.get(drop.id);
+      if (!card) {
+        var template = document.createElement('template');
+        template.innerHTML = buildDropCardHtml(drop, Boolean(newIdSet && newIdSet[drop.id]));
+        card = template.content.firstElementChild;
+        card.dataset.dropId = drop.id;
+      }
+      previous.delete(drop.id);
+      if (trackEl.children[index] !== card) trackEl.insertBefore(card, trackEl.children[index] || null);
+    });
+    previous.forEach(function (el) { el.remove(); });
   }
 
   function updateOnlineBadge() {
     if (!onlineEl) return;
-    onlineEl.textContent = 'Онлайн: ' + Math.max(1, onlineCount);
+    var label = 'Онлайн: ' + Math.max(1, onlineCount);
+    if (onlineEl.textContent !== label) onlineEl.textContent = label;
   }
 
   function readLocalPresence() {
@@ -300,63 +314,119 @@
     updateOnlineBadge();
   }
 
-  function fetchWithTimeout(url, options, timeoutMs) {
-    var ms = timeoutMs || window.KiberArena.CONFIG.LIVE_TIMEOUT_MS || 4000;
-    if (typeof AbortController === 'undefined') {
-      return fetch(url, options);
-    }
-    var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, ms);
-    var opts = Object.assign({}, options || {}, { signal: ctrl.signal });
-    return fetch(url, opts).finally(function () {
-      clearTimeout(timer);
-    });
+  var lastRendered = '';
+  var inRoom = false;
+  var failures = 0;
+  var fetching = false;
+  var heartbeatTimer;
+
+  function nextDelay(base, errors) {
+    var delay = errors ? [4000, 6000, 10000][Math.min(2, errors - 1)] : base;
+    return delay + Math.floor(Math.random() * 1001) - 500;
   }
 
-  function pollRemote() {
-    if (!isRemoteEnabled()) {
-      if (channel) {
-        try { channel.postMessage({ type: 'ping', clientId: clientId, ts: Date.now() }); } catch (e) {}
-      }
-      recomputeLocalPeers(true);
-      return;
+  async function request(url, method, body, background) {
+    var cfg = window.KiberArena.CONFIG;
+    var action = method === 'POST' && !background;
+    var options = { method: method, cache: 'no-store' };
+    if (method === 'POST') {
+      options.headers = { 'Content-Type': 'application/json' };
+      var id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+      options.body = JSON.stringify(Object.assign({ requestId: id }, body));
     }
-    if (document.visibilityState !== 'visible') return;
-
-    var baseUrl = String(window.KiberArena.CONFIG.LIVE_API_URL).trim();
-    var sep = baseUrl.indexOf('?') === -1 ? '?' : '&';
-    var url = baseUrl + sep + 'action=live&clientId=' + encodeURIComponent(clientId);
-
-    fetchWithTimeout(url, { method: 'GET', cache: 'no-store' })
-      .then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
-      })
-      .then(function (data) {
-        if (!data || typeof data !== 'object') return;
-        if (typeof data.online === 'number' && data.online >= 1) {
-          onlineCount = data.online;
-          updateOnlineBadge();
+    for (var attempt = 0; ; attempt++) {
+      var ctrl = new AbortController();
+      var timer = setTimeout(function () { ctrl.abort(); }, action ? cfg.ACTION_TIMEOUT_MS : cfg.LIVE_TIMEOUT_MS);
+      try {
+        var res = await fetch(url, Object.assign({ signal: ctrl.signal }, options));
+        if (res.status >= 500) throw new Error('HTTP ' + res.status);
+        var data;
+        try { data = await res.json(); }
+        catch (error) {
+          if (res.ok) throw error;
+          data = { ok: false };
         }
-        if (Array.isArray(data.drops)) {
-          var normalized = data.drops.map(function (item) {
-            return {
-              id: String(item.id),
-              rarity: String(item.rarity || 'COMMON'),
-              itemTitle: String(item.itemTitle || item.item_title || 'Награда'),
-              studentName: String(item.studentName || item.student_name || 'Кибергерой'),
-              caseName: String(item.caseName || item.case_name || 'Кейс'),
-              iconKey: String(item.iconKey || item.icon_key || 'kiberon-small'),
-              createdAt: Number(item.createdAt || item.created_at) || Date.now(),
-              isLocalClass: Boolean(seenIds[item.id] && drops.some(function (x) { return x.id === item.id && x.isLocalClass; }))
-            };
-          });
-          mergeDrops(normalized, true);
-        }
-      })
-      .catch(function () {
-        /* Бесшовный фоллбэк: тихо остаемся в автономном режиме без ошибок в консоли */
+        if (!res.ok) data.ok = false;
+        data._httpStatus = res.status;
+        return data;
+      } catch (error) {
+        if (!action || attempt) throw error;
+      } finally {
+        clearTimeout(timer);
+      }
+      await new Promise(function (resolve) { setTimeout(resolve, 150 + Math.random() * 250); });
+    }
+  }
+
+  window.KiberArena.Network = { request: request, nextDelay: nextDelay };
+
+  function applySnapshot(data) {
+    if (!data) return;
+    if (typeof data.online === 'number' && data.online >= 1) {
+      onlineCount = data.online;
+      updateOnlineBadge();
+    }
+    if (Array.isArray(data.drops)) {
+      var normalized = data.drops.map(function (item) {
+        return {
+          id: String(item.id),
+          rarity: String(item.rarity || 'COMMON'),
+          itemTitle: String(item.itemTitle || item.item_title || 'Награда'),
+          studentName: String(item.studentName || item.student_name || 'Кибергерой'),
+          caseName: String(item.caseName || item.case_name || 'Кейс'),
+          iconKey: String(item.iconKey || item.icon_key || 'kiberon-small'),
+          createdAt: Number(item.createdAt || item.created_at) || Date.now(),
+          isLocalClass: Boolean(seenIds[item.id] && drops.some(function (x) { return x.id === item.id && x.isLocalClass; }))
+        };
       });
+      mergeDrops(normalized, true);
+    }
+  }
+
+  function setRoomActive(active) {
+    if (inRoom === active) return;
+    inRoom = active;
+    failures = 0;
+    clearTimeout(pollTimer);
+    if (!active && trackEl) pollRemote();
+  }
+
+  async function pollRemote() {
+    if (fetching || inRoom || document.hidden) return;
+    clearTimeout(pollTimer);
+    fetching = true;
+    try {
+      if (!isRemoteEnabled()) {
+        recomputeLocalPeers(false);
+        return;
+      }
+      var base = window.KiberArena.CONFIG.LIVE_API_URL;
+      var data = await request(base + (base.includes('?') ? '&' : '?') + 'action=live', 'GET');
+      if (!data.ok) throw new Error('LIVE');
+      failures = 0;
+      if (!inRoom) applySnapshot(data);
+    } catch (error) {
+      failures++;
+    } finally {
+      fetching = false;
+      if (!inRoom && !document.hidden) {
+        pollTimer = setTimeout(pollRemote, nextDelay(window.KiberArena.CONFIG.LIVE_POLL_MS, failures));
+      }
+    }
+  }
+
+  function heartbeat() {
+    clearTimeout(heartbeatTimer);
+    var cfg = window.KiberArena.CONFIG;
+    if (isRemoteEnabled()) {
+      var student = window.KiberArena.Room.getHeartbeat();
+      var url = inRoom ? (cfg.ROOM_API_URL || cfg.LIVE_API_URL) : cfg.LIVE_API_URL;
+      request(url + (url.includes('?') ? '&' : '?') + 'action=heartbeat', 'POST',
+        Object.assign({ clientId: clientId }, student), true).catch(function () {});
+    } else {
+      recomputeLocalPeers(true);
+    }
+    heartbeatTimer = setTimeout(heartbeat, cfg.HEARTBEAT_MS);
   }
 
   function publishDrop(payload) {
@@ -392,18 +462,13 @@
       var baseUrl = String(window.KiberArena.CONFIG.LIVE_API_URL).trim();
       var sep = baseUrl.indexOf('?') === -1 ? '?' : '&';
       var url = baseUrl + sep + 'action=live-drop';
-      fetchWithTimeout(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          rarity: dropObj.rarity,
-          itemTitle: dropObj.itemTitle,
-          studentName: dropObj.studentName,
-          caseName: dropObj.caseName,
-          iconKey: dropObj.iconKey
-        })
+      request(url, 'POST', {
+        rarity: dropObj.rarity, itemTitle: dropObj.itemTitle, studentName: dropObj.studentName,
+        caseName: dropObj.caseName, iconKey: dropObj.iconKey
+      }).then(function (res) {
+        if (!res.ok) throw new Error('LIVE');
       }).catch(function () {
-        /* Тихий откат при недоступности сети */
+        window.KiberArena.App.toast('Награда сохранена на этом устройстве. LIVE временно недоступна');
       });
     }
   }
@@ -496,12 +561,13 @@
       }
     });
 
-    pollRemote();
-    var pollMs = window.KiberArena.CONFIG.LIVE_POLL_MS || 5000;
-    pollTimer = setInterval(pollRemote, pollMs);
+    pollTimer = setTimeout(pollRemote, 0);
+    heartbeatTimer = setTimeout(heartbeat, 200 + Math.random() * 1800);
   }
 
   window.KiberArena.Live = {
+    applySnapshot: applySnapshot,
+    setRoomActive: setRoomActive,
     init: init,
     publishDrop: publishDrop,
     setFilter: setFilter,

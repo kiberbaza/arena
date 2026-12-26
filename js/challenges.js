@@ -79,18 +79,18 @@
     }
   }
 
-  function stopTimer() {
+  function stopTimer(skipSync) {
     timerRunning = false;
     if (timerInterval) {
       clearInterval(timerInterval);
       timerInterval = null;
     }
     updateTimerUi();
-    syncChallengeToRoom();
+    if (!skipSync) syncChallengeToRoom();
   }
 
   function setTimerMinutes(mins) {
-    stopTimer();
+    stopTimer(true);
     presetMinutes = mins;
     remainingSeconds = mins * 60;
     updateTimerUi();
@@ -126,7 +126,7 @@
   }
 
   function resetTimer() {
-    stopTimer();
+    stopTimer(true);
     remainingSeconds = presetMinutes * 60;
     updateTimerUi();
     syncChallengeToRoom();

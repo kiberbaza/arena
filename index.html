@@ -17,10 +17,15 @@
       }
     })();
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Onest:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=11">
+  <script>
+    if (location.protocol !== 'file:') {
+      var fontLink = document.createElement('link');
+      fontLink.rel = 'stylesheet';
+      fontLink.href = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Onest:wght@400;500;600;700;800;900&display=swap';
+      document.head.appendChild(fontLink);
+    }
+  </script>
+  <link rel="stylesheet" href="css/styles.css?v=13">
 </head>
 <body>
   <!-- Фоновые GPU-эффекты киберарены (сетка, неон-сферы, искры и праздничный снегопад) -->
@@ -955,18 +960,19 @@
   </div>
 
   <!-- Классическое подключение скриптов в едином пространстве window.KiberArena (100% file:// совместимость) -->
-  <script src="data/config.js?v=12"></script>
-  <script src="data/presets.js?v=9"></script>
-  <script src="js/audio.js?v=9"></script>
-  <script src="js/storage.js?v=9"></script>
-  <script src="js/live.js?v=9"></script>
-  <script src="js/wheel.js?v=9"></script>
-  <script src="js/cases.js?v=9"></script>
-  <script src="js/teams.js?v=9"></script>
-  <script src="js/challenges.js?v=9"></script>
-  <script src="js/tour.js?v=9"></script>
-  <script src="js/room-mock.js?v=9"></script>
-  <script src="js/room.js?v=9"></script>
-  <script src="js/app.js?v=9"></script>
+  <script src="data/config.js?v=13"></script>
+  <script src="data/presets.js?v=13"></script>
+  <script src="js/profanity.js?v=13"></script>
+  <script src="js/audio.js?v=13"></script>
+  <script src="js/storage.js?v=13"></script>
+  <script src="js/live.js?v=13"></script>
+  <script src="js/wheel.js?v=13"></script>
+  <script src="js/cases.js?v=13"></script>
+  <script src="js/teams.js?v=13"></script>
+  <script src="js/challenges.js?v=13"></script>
+  <script src="js/tour.js?v=13"></script>
+  <script src="js/room-mock.js?v=13"></script>
+  <script src="js/room.js?v=13"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>

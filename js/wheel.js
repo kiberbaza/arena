@@ -130,7 +130,7 @@
 
   function draw(now) {
     if (!ctx) return;
-    var pool = getActivePool();
+    var pool = spinningPool || getActivePool();
     var size = canvasSize;
     var cx = size / 2;
     var cy = size / 2 + 10;
@@ -438,17 +438,31 @@
     return 1 - Math.pow(1 - t, 4);
   }
 
-  /* Фоновый плавный цикл для мягкого свечения LED-ламп, искр и конфетти на барабане */
-  function idleLoop(now) {
-    var panel = document.getElementById('panel-wheel');
-    if (panel && panel.classList.contains('active')) {
-      ledPhase = (now * 0.001) * 2.2;
-      if (!spinning) {
-        draw(now);
-      }
-      drawFxOverlay();
-    }
-    requestAnimationFrame(idleLoop);
+  var frameId = 0;
+  var pendingFrame = null;
+  var spinningPool = null;
+
+  function scheduleFrame(callback) {
+    if (frameId) cancelAnimationFrame(frameId);
+    pendingFrame = callback;
+    if (!document.hidden) frameId = requestAnimationFrame(function (now) {
+      frameId = 0;
+      pendingFrame = null;
+      callback(now);
+    });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      cancelAnimationFrame(frameId);
+      frameId = 0;
+    } else if (pendingFrame) scheduleFrame(pendingFrame);
+  });
+
+  function celebrate(now) {
+    drawFxOverlay();
+    draw(now);
+    if (confetti.length || sparks.length || now < winCelebrationUntil) scheduleFrame(celebrate);
   }
 
   function spin() {
@@ -470,6 +484,7 @@
 
     hideOverlay();
     spinning = true;
+    spinningPool = pool;
     if (stageEl) stageEl.classList.add('is-spinning');
     updateControls();
 
@@ -497,7 +512,7 @@
       currentAngle = startAngle + totalRotation * eased;
 
       var curIdx = getIndexUnderPointer(currentAngle, count);
-      if (tickerNameEl && pool[curIdx]) {
+      if (tickerNameEl && pool[curIdx] && tickerNameEl.textContent !== pool[curIdx].name) {
         tickerNameEl.textContent = pool[curIdx].name;
       }
 
@@ -518,12 +533,15 @@
       pointerVel = (pointerVel + (-pointerAngle) * springK) * damping;
       pointerAngle += pointerVel;
 
+      ledPhase = now * 0.0022;
+      drawFxOverlay();
       draw(now);
 
       if (t < 1) {
-        requestAnimationFrame(frame);
+        scheduleFrame(frame);
       } else {
         spinning = false;
+        spinningPool = null;
         if (stageEl) stageEl.classList.remove('is-spinning');
         pointerAngle = 0;
         pointerVel = 0;
@@ -533,10 +551,11 @@
         var finalIdx = getIndexUnderPointer(currentAngle, count);
         var winner = pool[finalIdx >= 0 ? finalIdx : winnerIdx];
         onSpinFinished(winner);
+        scheduleFrame(celebrate);
       }
     }
 
-    requestAnimationFrame(frame);
+    scheduleFrame(frame);
   }
 
   function onSpinFinished(winner) {
@@ -594,7 +613,9 @@
     var present = getSourceStudents();
     var excluded = storage.getLesson().excludedStudentIds || [];
 
-    if (rosterChipsEl) {
+    var rosterKey = JSON.stringify([present, excluded]);
+    if (rosterChipsEl && rosterChipsEl.rosterKey !== rosterKey) {
+      rosterChipsEl.rosterKey = rosterKey;
       if (present.length === 0) {
         rosterChipsEl.innerHTML = '<div class="wheel-empty-mini">Отметь учеников в панели «Группы»</div>';
       } else {
@@ -606,29 +627,15 @@
           '</button>';
         }).join('');
 
-        var chips = rosterChipsEl.querySelectorAll('[data-toggle-st]');
-        for (var i = 0; i < chips.length; i++) {
-          chips[i].addEventListener('click', function () {
-            if (spinning) return;
-            var sid = this.getAttribute('data-toggle-st');
-            var lesson = storage.getLesson();
-            var idx = lesson.excludedStudentIds.indexOf(sid);
-            if (idx === -1) {
-              storage.addExcludedStudent(sid);
-            } else {
-              lesson.excludedStudentIds.splice(idx, 1);
-              /* сохранить через reset-free notify */
-              storage.updateSetting('excludeWheelWinners', storage.getSettings().excludeWheelWinners);
-            }
-            window.KiberArena.Audio.playSwap();
-            updateControls();
-          });
-        }
+
       }
     }
 
     if (recentListEl) {
       var hist = (storage.getLesson().history || []).filter(function (ev) { return ev.type === 'wheel'; }).slice(0, 4);
+      var historyKey = JSON.stringify(hist);
+      if (recentListEl.historyKey === historyKey) return;
+      recentListEl.historyKey = historyKey;
       if (hist.length === 0) {
         recentListEl.innerHTML = '<div class="wheel-empty-mini">Пока никого не выбирали - жми запуск!</div>';
       } else {
@@ -640,18 +647,7 @@
           '</div>';
         }).join('');
 
-        var goBtns = recentListEl.querySelectorAll('[data-go-case]');
-        for (var g = 0; g < goBtns.length; g++) {
-          goBtns[g].addEventListener('click', function () {
-            var nm = this.getAttribute('data-go-case');
-            if (window.KiberArena.Cases && window.KiberArena.Cases.setRecipient) {
-              window.KiberArena.Cases.setRecipient(nm);
-            }
-            if (window.KiberArena.App && window.KiberArena.App.switchTab) {
-              window.KiberArena.App.switchTab('cases');
-            }
-          });
-        }
+
       }
     }
   }
@@ -699,6 +695,18 @@
     recentListEl = document.getElementById('wheel-recent-list');
 
     btnSpin.addEventListener('click', spin);
+    rosterChipsEl.addEventListener('click', function (event) {
+      var btn = event.target.closest('[data-toggle-st]');
+      if (!btn || spinning) return;
+      window.KiberArena.Storage.toggleWheelExclusion(btn.dataset.toggleSt);
+      window.KiberArena.Audio.playSwap();
+    });
+    recentListEl.addEventListener('click', function (event) {
+      var btn = event.target.closest('[data-go-case]');
+      if (!btn) return;
+      window.KiberArena.Cases.setRecipient(btn.dataset.goCase);
+      window.KiberArena.App.switchTab('cases');
+    });
 
     chkExclude.addEventListener('change', function () {
       window.KiberArena.Storage.updateSetting('excludeWheelWinners', this.checked);
@@ -738,7 +746,7 @@
         var sel = document.getElementById('wheel-send-case-select');
         var caseId = sel ? sel.value : 'basic';
         if (window.KiberArena.Room && window.KiberArena.Room.grantCaseToPlayer) {
-          window.KiberArena.Room.grantCaseToPlayer(lastWinner.id, caseId, lastWinner.name);
+          window.KiberArena.Room.grantCaseToPlayer(lastWinner.id, caseId, lastWinner.name, this);
         }
         hideOverlay();
       });
@@ -753,7 +761,6 @@
     window.addEventListener('resize', resizeCanvas);
     resizeCanvas();
     updateControls();
-    requestAnimationFrame(idleLoop);
   }
 
   window.KiberArena.Wheel = {

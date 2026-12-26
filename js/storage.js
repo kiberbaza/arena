@@ -326,6 +326,14 @@
     }
   }
 
+  function toggleWheelExclusion(id) {
+    var ids = state.lesson.excludedStudentIds;
+    var index = ids.indexOf(id);
+    if (index === -1) ids.push(id);
+    else ids.splice(index, 1);
+    saveLesson();
+  }
+
   function resetExcludedStudents() {
     state.lesson.excludedStudentIds = [];
     saveLesson();
@@ -485,6 +493,7 @@
     getSettings: getSettings,
     updateSetting: updateSetting,
     addExcludedStudent: addExcludedStudent,
+    toggleWheelExclusion: toggleWheelExclusion,
     resetExcludedStudents: resetExcludedStudents,
     recordWheelWin: recordWheelWin,
     recordCaseDrop: recordCaseDrop,
