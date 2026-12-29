@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="32" viewBox="0 0 480 32">
+  <defs>
+    <radialGradient id="glow">
+      <stop stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="halo" x="-14" y="-8" width="28" height="28" maskUnits="userSpaceOnUse">
+      <circle cy="6" r="14" fill="url(#glow)"/>
+    </mask>
+    <g id="light">
+      <circle cy="6" r="14" mask="url(#halo)"/>
+      <rect x="-2.5" y="-2" width="5" height="6" fill="#35516a" rx="1"/>
+      <ellipse cy="6" rx="3.1" ry="4.4"/>
+      <ellipse cy="5.6" rx="1.2" ry="2.5" fill="#fff" opacity=".5"/>
+    </g>
+  </defs>
+  <path d="M0 5Q120 19 240 5Q360 19 480 5" fill="none" stroke="#396074" stroke-width="1.5"/>
+  <use href="#light" fill="#3be8ff" transform="translate(24 7) rotate(14)"/>
+  <use href="#light" fill="#ffcc3a" transform="translate(72 11) rotate(8)"/>
+  <use href="#light" fill="#ff5366" transform="translate(120 12)"/>
+  <use href="#light" fill="#50edb0" transform="translate(168 11) rotate(-8)"/>
+  <use href="#light" fill="#bd82ff" transform="translate(216 7) rotate(-14)"/>
+  <use href="#light" fill="#ffd34c" transform="translate(264 7) rotate(14)"/>
+  <use href="#light" fill="#44eaff" transform="translate(312 11) rotate(8)"/>
+  <use href="#light" fill="#ff6779" transform="translate(360 12)"/>
+  <use href="#light" fill="#60efbe" transform="translate(408 11) rotate(-8)"/>
+  <use href="#light" fill="#ffcf4c" transform="translate(456 7) rotate(-14)"/>
+</svg>

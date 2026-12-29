@@ -86,7 +86,7 @@
 
   function prepareWin(rarity) {
     if (muted || !unlocked || !Object.hasOwn(winSounds, rarity)) return;
-    if (compactWins[rarity] && document.documentElement.classList.contains('is-eco')) warm(compactWins[rarity]);
+    if (compactWins[rarity] && document.documentElement.classList.contains('reduced-motion')) warm(compactWins[rarity]);
     else winSounds[rarity].forEach(warm);
   }
 
@@ -223,7 +223,7 @@
     var r = String(rarity || 'COMMON').toUpperCase();
 
     var shortWin = compactWins[r];
-    if (shortWin && document.documentElement.classList.contains('is-eco')) {
+    if (shortWin && document.documentElement.classList.contains('reduced-motion')) {
       playSample(shortWin, 1, 1, true);
     } else if (r === 'COMMON') {
       playSample('winCommon', 1.0, 0.9, true);

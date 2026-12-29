@@ -1,4 +1,4 @@
-/* KiberБАЗА | Арена - Локальный демо-сервер комнат (localStorage + BroadcastChannel)
+/* KiberБАЗА | Арена - Локальный демо-сервер комнат (IndexedDB + BroadcastChannel)
    Полностью повторяет контракты backend/yandex-function/index.js для тестирования
    всех 3 ролей (Тьютор, Ученик, Проектор) в одном браузере до деплоя Yandex Cloud. */
 (function () {
@@ -431,6 +431,10 @@
           },
           pendingGrants: pendingGrants,
           myDrops: myDrops,
+          classDrops: room.drops.slice(0, 40).map(function (d) {
+            return { dropId: d.dropId, caseId: d.caseId, itemId: d.itemId, rarity: d.rarity,
+              displayName: sanitizeFirstWord(d.displayName, d.dropId), createdAt: d.createdAt, revealAt: d.revealAt };
+          }),
           stage: room.stage || { mode: 'lobby' }
         })
       };
@@ -675,13 +679,6 @@
       changed: true,
       broadcast: true,
       roomCode: roomCode,
-      publishLiveDrop: {
-        rarity: winningItem.rarity,
-        itemTitle: winningItem.title,
-        studentName: displayName,
-        caseName: caseObj.shortName || caseObj.name,
-        iconKey: winningItem.iconKey
-      },
       response: okResp(200, {
         caseId: caseObj.id,
         winningItemId: winningItem.id,
@@ -857,12 +854,78 @@
     return { response: errResp(400, 'Неизвестная команда: ' + command) };
   }
 
-  function handle(action, method, payload) {
+  // Вкладки file:// могут читать устаревшие копии localStorage даже под Web Lock.
+  // В IndexedDB чтение, проверка и запись комнаты составляют одну транзакцию.
+  var database;
+  function openDatabase() {
+    if (!database) database = new Promise(function (resolve) {
+      var req;
+      try { req = indexedDB.open('kiberarena-local', 1); }
+      catch (error) { resolve(null); return; }
+      req.onupgradeneeded = function () { req.result.createObjectStore('state'); };
+      req.onerror = function () { resolve(null); };
+      req.onsuccess = function () {
+        req.result.onversionchange = function () { req.result.close(); database = null; };
+        resolve(req.result);
+      };
+    });
+    return database;
+  }
+
+  async function handle(action, method, payload) {
+    var db = await openDatabase();
+    if (!db) {
+      function fallback() {
+        var store = readStore();
+        return processAction(store, action, payload, function (roomCode) {
+          if (!writeStore(store)) return false;
+          if (roomCode !== null) broadcastUpdate(roomCode, store.rev);
+          return true;
+        });
+      }
+      return navigator.locks ? navigator.locks.request('kiberarena-local-room', fallback) : fallback();
+    }
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction('state', 'readwrite');
+      var table = tx.objectStore('state');
+      var request = table.get(STORAGE_KEY);
+      var result, store, dirty = false, notifyRoom = null;
+      request.onsuccess = function () {
+        // При первом запуске переносим прежнюю комнату вместе с журналом приёмки.
+        store = request.result || readStore();
+        try {
+          result = processAction(store, action, payload, function (roomCode) {
+            table.put(store, STORAGE_KEY);
+            dirty = true;
+            notifyRoom = roomCode;
+            return true;
+          });
+        } catch (error) {
+          tx.abort();
+          reject(error);
+        }
+      };
+      tx.oncomplete = function () {
+        // Совместимость с индикатором онлайна и событиями storage в старых вкладках.
+        if (dirty) writeStore(store);
+        if (notifyRoom !== null) broadcastUpdate(notifyRoom, store.rev);
+        resolve(result);
+      };
+      tx.onabort = function () { resolve(errResp(507, 'Не удалось сохранить комнату в браузере')); };
+    });
+  }
+
+  function processAction(store, action, payload, commit) {
     var act = String(action || '').trim().toLowerCase();
-    var store = readStore();
     var outcome = null;
 
-    if (act === 'room-preview') outcome = handlePreview(store, payload);
+    if (act === 'contracts-history' || act === 'contract-complete') {
+      if (!window.KiberArena.Room.isLocalDemoEnabled() || !window.KiberArena.ContractsMock) return errResp(404, 'Локальная приёмка отключена');
+      outcome = window.KiberArena.ContractsMock.handle(store, act, payload, function (roomCode, playerId, caseId) {
+        return handleGrant(store, { roomCode: roomCode, tutorToken: store.rooms[roomCode]?.tutorToken, playerId: playerId, caseId: caseId }, false).response;
+      });
+    }
+    else if (act === 'room-preview') outcome = handlePreview(store, payload);
     else if (act === 'room-create') outcome = handleCreate(store, payload);
     else if (act === 'room-join') outcome = handleJoin(store, payload);
     else if (act === 'room-state') outcome = handleState(store, payload);
@@ -879,19 +942,9 @@
         store.rev = (Number(store.rev) || 0) + 1;
         lastSeenRev = Math.max(lastSeenRev, store.rev);
       }
-      if (!writeStore(store)) {
+      if (!commit(outcome.broadcast ? outcome.roomCode || '' : null)) {
         return errResp(507, 'Нет места для данных комнаты. Проверь хранилище браузера');
       }
-      if (outcome.broadcast) {
-        broadcastUpdate(outcome.roomCode || '', store.rev);
-      }
-    }
-
-    /* Пуш события в локальную LIVE-ленту после завершения рулетки или сразу */
-    if (outcome && outcome.publishLiveDrop && window.KiberArena.Live && window.KiberArena.Live.publishDrop) {
-      try {
-        window.KiberArena.Live.publishDrop(outcome.publishLiveDrop);
-      } catch (e) {}
     }
 
     if (act === 'room-state' && outcome.response.ok) {

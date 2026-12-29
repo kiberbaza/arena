@@ -78,12 +78,14 @@
     wheel: 'КРУТИТЬ БАРАБАН',
     cases: 'ОТКРЫТЬ КЕЙС',
     teams: 'СОБРАТЬ КОМАНДЫ',
-    challenges: 'ВЫДАТЬ КОНТРАКТ'
+    challenges: 'НАЙТИ КОНТРАКТ'
   };
 
   function switchTab(tabName) {
     if (!DOCK_ACTION_LABELS[tabName]) return;
     activeTab = tabName;
+    if (tabName === 'teams') window.KiberArena.Teams.refreshPreview();
+    if (tabName === 'challenges') window.KiberArena.Contracts.open();
 
     var tabs = document.querySelectorAll('.nav-tab, .dock-tab');
     for (var i = 0; i < tabs.length; i++) {
@@ -116,8 +118,8 @@
       window.KiberArena.Cases.spin();
     } else if (activeTab === 'teams' && window.KiberArena.Teams) {
       window.KiberArena.Teams.generate();
-    } else if (activeTab === 'challenges' && window.KiberArena.Challenges) {
-      window.KiberArena.Challenges.deal();
+    } else if (activeTab === 'challenges' && window.KiberArena.Contracts) {
+      document.getElementById('cb-query').focus();
     }
   }
 
@@ -183,6 +185,7 @@
   /* ==================== РЕЖИМ ПРОЕКТОРА ==================== */
   function setProjectorMode(enable) {
     var next = Boolean(enable);
+    if (next) window.KiberArena.Contracts.closePrivate();
     document.body.classList.toggle('projector-mode', next);
 
     if (next) {
@@ -256,7 +259,7 @@
 
     if (active) {
       if (nameInp) nameInp.value = active.name;
-      if (ageSel) ageSel.value = active.ageTag === '6-9' ? '6-9' : '10-14';
+      if (ageSel) ageSel.value = active.ageTag;
       if (delBtn) delBtn.disabled = groups.length <= 1;
 
       var presentCount = 0;
@@ -545,7 +548,7 @@
     });
 
     document.getElementById('btn-new-group').addEventListener('click', function () {
-      storage.createGroup('Новая группа ' + (storage.getGroups().length + 1), '10-14');
+      storage.createGroup('Новая группа ' + (storage.getGroups().length + 1), '10-15');
       toast('Создана новая группа');
     });
 
@@ -658,6 +661,7 @@
     /* Глобальная подписка на изменения */
     storage.subscribe(function () {
       updateHeaderAndStats();
+      if (activeTab === 'teams') window.KiberArena.Teams.refreshPreview();
       if (activeDrawer === 'drawer-groups') renderGroupsDrawer();
       if (activeDrawer === 'drawer-cases') renderCasesDrawer();
       if (activeDrawer === 'drawer-history') renderHistoryDrawer();
@@ -665,6 +669,7 @@
 
     /* Горячие клавиши (вне полей ввода) */
     document.addEventListener('keydown', function (ev) {
+      if (document.querySelector('dialog[open]') || ev.target.closest?.('.cb button, .cb summary')) return;
       var tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable)) {
         return;
@@ -699,6 +704,7 @@
       if (activeDrawer) return;
 
       if (ev.code === 'Space') {
+        if (ev.defaultPrevented || ev.target.closest?.('button, summary, [role="button"], .live-track-wrap')) return;
         ev.preventDefault();
         runPrimaryAction();
       } else if (ev.key === '1') {
@@ -719,65 +725,16 @@
     });
   }
 
-  // Один цикл снега на все роли. Скорость не зависит от частоты экрана.
-  function initSnowfall() {
-    var canvas = document.getElementById('snow-canvas');
-    var ctx = canvas.getContext('2d');
-    var root = document.documentElement;
-    var button = document.getElementById('btn-eco');
-    var key = 'kiberarena_eco';
-    var eco = false;
-    var frameId = 0;
-    var last = 0;
-    try { eco = localStorage.getItem(key) === '1'; } catch (e) {}
-    var flakes = Array.from({ length: 32 }, function () {
-      return { x: Math.random(), y: Math.random(), r: 1.2 + Math.random() * 2.8,
-        alpha: .22 + Math.random() * .55, speed: 14 + Math.random() * 23 };
-    });
-    function resize() {
-      canvas.width = Math.max(1, window.innerWidth);
-      canvas.height = Math.max(1, window.innerHeight);
-    }
-    function frame(now) {
-      var dt = last ? Math.min((now - last) / 1000, .06) : 0;
-      last = now;
-      var w = canvas.width;
-      var h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = root.dataset.theme === 'light' ? '#0ea5e9' : '#e0f2fe';
-      for (var j = 0; j < flakes.length; j++) {
-        var f = flakes[j];
-        f.y = (f.y + f.speed * dt / h) % 1;
-        ctx.globalAlpha = f.alpha;
-        ctx.beginPath();
-        ctx.arc(f.x * w + 14 * Math.sin(now * .0006 + j), f.y * h, f.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      frameId = requestAnimationFrame(frame);
-    }
+  // Системное ограничение анимации применяется ко всем ролям.
+  function initMotion() {
+    var preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     function syncMotion() {
-      var paused = eco || document.visibilityState === 'hidden';
-      root.classList.toggle('is-eco', eco);
-      if (!eco) document.querySelector('.live-track-wrap').scrollLeft = 0;
-      root.classList.toggle('motion-paused', paused);
-      button.setAttribute('aria-pressed', String(eco));
-      if (paused) {
-        cancelAnimationFrame(frameId);
-        last = frameId = 0;
-      } else if (!frameId) frameId = requestAnimationFrame(frame);
+      var root = document.documentElement;
+      root.classList.toggle('reduced-motion', preference.matches);
+      root.classList.toggle('motion-paused', preference.matches || document.hidden);
     }
-    button.addEventListener('click', function () {
-      eco = !eco;
-      try { localStorage.setItem(key, eco ? '1' : '0'); } catch (e) {}
-      syncMotion();
-      toast(eco ? 'Эко-режим включен' : 'Анимации включены');
-    });
-    window.addEventListener('storage', function (ev) {
-      if (ev.key === key) { eco = ev.newValue === '1'; syncMotion(); }
-    });
+    preference.addEventListener('change', syncMotion);
     document.addEventListener('visibilitychange', syncMotion);
-    window.addEventListener('resize', resize);
-    resize();
     syncMotion();
   }
 
@@ -787,13 +744,13 @@
     bindEvents();
     updateHeaderAndStats();
     updateSoundUi();
-    initSnowfall();
+    initMotion();
 
     if (window.KiberArena.Live) window.KiberArena.Live.init();
     if (window.KiberArena.Wheel) window.KiberArena.Wheel.init();
     if (window.KiberArena.Cases) window.KiberArena.Cases.init();
     if (window.KiberArena.Teams) window.KiberArena.Teams.init();
-    if (window.KiberArena.Challenges) window.KiberArena.Challenges.init();
+    if (window.KiberArena.Contracts) window.KiberArena.Contracts.init();
     if (window.KiberArena.Tour) window.KiberArena.Tour.init();
     if (window.KiberArena.Room) window.KiberArena.Room.init();
   }

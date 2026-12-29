@@ -185,7 +185,7 @@
     var newGroup = {
       id: uid('grp'),
       name: (name || 'Новая группа').trim(),
-      ageTag: ageTag === '6-9' ? '6-9' : '10-14',
+      ageTag: ['6-9','10-14'].includes(ageTag) ? ageTag : '10-15',
       students: [
         { id: uid('st'), name: 'Ученик 1', present: true },
         { id: uid('st'), name: 'Ученик 2', present: true },
@@ -205,7 +205,7 @@
     var g = getActiveGroup();
     if (!g) return;
     if (name && name.trim()) g.name = name.trim();
-    if (ageTag === '6-9' || ageTag === '10-14') g.ageTag = ageTag;
+    if (['6-9','10-14','10-15'].includes(ageTag)) g.ageTag = ageTag;
     saveGroups();
   }
 

@@ -470,7 +470,7 @@
   });
 
   function celebrate(now) {
-    if (document.documentElement.classList.contains('is-eco')) {
+    if (document.documentElement.classList.contains('reduced-motion')) {
       confetti.length = sparks.length = 0;
       if (fxCtx) fxCtx.clearRect(0, 0, stageSize.width, stageSize.height);
       return;
@@ -522,7 +522,7 @@
 
     function frame(now) {
       var elapsed = now - startTime;
-      var t = Math.min(1, elapsed / duration);
+      var t = document.documentElement.classList.contains('reduced-motion') ? 1 : Math.min(1, elapsed / duration);
       var eased = easeOutQuart(t);
 
       currentAngle = startAngle + totalRotation * eased;
@@ -539,7 +539,7 @@
         pointerAngle = -0.48 - speedRatio * 0.26;
         pointerVel = 0;
         window.KiberArena.Audio.playWheelTick(speedRatio);
-        if (speedRatio > 0.14 && !document.documentElement.classList.contains('is-eco')) {
+        if (speedRatio > 0.14 && !document.documentElement.classList.contains('reduced-motion')) {
           spawnPegSparks(canvasSize / 2, 26);
         }
       }
@@ -567,7 +567,7 @@
         var finalIdx = getIndexUnderPointer(currentAngle, count);
         var winner = pool[finalIdx >= 0 ? finalIdx : winnerIdx];
         onSpinFinished(winner);
-        if (!document.documentElement.classList.contains('is-eco')) scheduleFrame(celebrate);
+        if (!document.documentElement.classList.contains('reduced-motion')) scheduleFrame(celebrate);
       }
     }
 
@@ -653,13 +653,13 @@
       if (recentListEl.historyKey === historyKey) return;
       recentListEl.historyKey = historyKey;
       if (hist.length === 0) {
-        recentListEl.innerHTML = '<div class="wheel-empty-mini">Пока никого не выбирали - жми запуск!</div>';
+        recentListEl.innerHTML = '<div class="wheel-empty-mini">Здесь появятся имена после первого вращения.</div>';
       } else {
         recentListEl.innerHTML = hist.map(function (ev, idx) {
           return '<div class="recent-pick-row">' +
             '<span class="recent-rank mono">#' + (idx + 1) + '</span>' +
             '<span class="recent-name">' + escapeHtml(ev.studentName) + '</span>' +
-            '<button type="button" class="btn-ghost-sm recent-case-btn" data-go-case="' + escapeHtml(ev.studentName) + '">Кейс &rarr;</button>' +
+            '<button type="button" class="btn-ghost-sm recent-case-btn" data-go-case="' + escapeHtml(ev.studentName) + '">Выбрать кейс</button>' +
           '</div>';
         }).join('');
 
@@ -679,7 +679,7 @@
     }
     if (btnSpin) {
       btnSpin.disabled = spinning || presentCount === 0;
-      btnSpin.textContent = spinning ? 'КРУТИТСЯ...' : 'КРУТИТЬ БАРАБАН';
+      btnSpin.textContent = spinning ? 'Крутится...' : 'Крутить барабан';
     }
     if (tickerNameEl && !spinning && pool.length > 0 && !lastWinner) {
       var idx = getIndexUnderPointer(currentAngle, pool.length);

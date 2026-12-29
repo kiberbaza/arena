@@ -159,17 +159,13 @@
     for (var i = 0; i < cases.length; i++) {
       var c = cases[i];
       var visual = window.KiberArena.PRESETS.renderCaseVisual(c, i > 0);
-      var delay = (i * 0.45).toFixed(2) + 's';
       var kibValues = (c.items || []).map(function (it) { return Number(it.kiberons) || 0; });
       var maxKib = kibValues.length ? Math.max.apply(null, kibValues) : 0;
-      var topLabel = 'Топ-дроп: ' + maxKib + ' киб.';
+      var topLabel = 'До ' + maxKib + ' киб.';
       var footHint = viewOnlyMode
         ? '<span class="case-grant-only-badge">Выдает тьютор</span>'
-        : '<span class="case-open-hint">Открыть &rarr;</span>';
-      html += '<article class="case-card" data-case-id="' + escapeHtml(c.id) + '" style="--case-accent:' + escapeHtml(c.accent || '#06B6D4') + ';--float-delay:' + delay + '" tabindex="0" role="button">' +
-        '<div class="case-spotlight" aria-hidden="true"></div>' +
-        '<div class="case-gloss-sweep" aria-hidden="true"></div>' +
-        '<span class="case-tilt-badge">' + escapeHtml(c.badge || 'КЕЙС') + '</span>' +
+        : '<span class="case-open-hint">Состав и шансы</span>';
+      html += '<article class="case-card" data-case-id="' + escapeHtml(c.id) + '" style="--case-accent:' + escapeHtml(c.accent || '#06B6D4') + '" tabindex="0" role="button">' +
         '<span class="case-top-pill mono">' + escapeHtml(topLabel) + '</span>' +
         '<div class="case-pedestal">' +
           '<div class="case-holo-ring" aria-hidden="true"></div>' +
@@ -467,7 +463,7 @@
 
     function tick(now) {
       var elapsed = now - startTime;
-      var t = Math.min(1, elapsed / duration);
+      var t = document.documentElement.classList.contains('reduced-motion') ? 1 : Math.min(1, elapsed / duration);
       var eased = easeOutQuint(t);
       var currentX = targetOffset * eased;
 
@@ -496,7 +492,7 @@
         }
         if (btnSpinCase) {
           btnSpinCase.disabled = false;
-          btnSpinCase.textContent = 'ОТКРЫТЬ КЕЙС';
+          btnSpinCase.textContent = 'Открыть кейс';
         }
         updateViewOnlyUi();
         onCaseFinished(caseObj, winnerItem, finishedOpts);
@@ -751,7 +747,7 @@
 
     if (confettiRaf) cancelAnimationFrame(confettiRaf);
     function step() {
-      if (document.documentElement.classList.contains('is-eco')) return stopConfetti();
+      if (document.documentElement.classList.contains('reduced-motion')) return stopConfetti();
       confettiCtx.clearRect(0, 0, w, h);
       var alive = 0;
       for (var j = 0; j < confettiParticles.length; j++) {

@@ -20,6 +20,8 @@
   var peerMap = {};
   var trackEl = null;
   var onlineEl = null;
+  var viewport, prev, next, drag;
+  var pendingReveals = new Set();
 
   function getOrCreateClientId() {
     try {
@@ -67,91 +69,50 @@
     } catch (e) {}
   }
 
-  function createSeedDrops() {
-    var now = Date.now();
-    return [
-      {
-        id: 'seed-1',
-        rarity: 'EPIC',
-        itemTitle: 'Дополнительная пачка печенек',
-        studentName: 'София',
-        caseName: 'Золотой',
-        iconKey: 'cookies',
-        createdAt: now - 180000,
-        isLocalClass: false
-      },
-      {
-        id: 'seed-2',
-        rarity: 'RARE',
-        itemTitle: 'DJ на перемене',
-        studentName: 'Артем',
-        caseName: 'Базовый',
-        iconKey: 'music',
-        createdAt: now - 310000,
-        isLocalClass: false
-      },
-      {
-        id: 'seed-3',
-        rarity: 'MYTHIC',
-        itemTitle: '+10 киберонов',
-        studentName: 'Максим',
-        caseName: 'Золотой',
-        iconKey: 'kiberon-10',
-        createdAt: now - 490000,
-        isLocalClass: false
-      },
-      {
-        id: 'seed-4',
-        rarity: 'RARE',
-        itemTitle: 'Попить чай на перемене',
-        studentName: 'Алиса',
-        caseName: 'Базовый',
-        iconKey: 'tea',
-        createdAt: now - 620000,
-        isLocalClass: false
-      },
-      {
-        id: 'seed-5',
-        rarity: 'LEGENDARY',
-        itemTitle: 'Джекпот +10 киберонов',
-        studentName: 'Даниил',
-        caseName: 'Базовый',
-        iconKey: 'kiberon-jackpot',
-        createdAt: now - 780000,
-        isLocalClass: false
-      }
-    ];
+  // Только название и код. Имена, группа и заметки остаются в закрытом журнале.
+  function recordContract(item, completion) {
+    if (!completion || !completion.batch_id) return;
+    mergeDrops([{ id: 'contract-' + completion.batch_id, createdAt: completion.created_at,
+      itemTitle: item.title, caseName: item.id, contractCase: item.caseType,
+      studentName: 'Сдан контракт', rarity: 'COMMON', isLocalClass: true }], false);
   }
 
   function mergeDrops(incoming, notifyNew) {
     var maxItems = window.KiberArena.CONFIG.LIVE_MAX_ITEMS || 40;
     var hasExternalNew = false;
     var newIdSet = Object.create(null);
+    var promoted = false;
 
     for (var i = 0; i < incoming.length; i++) {
       var d = incoming[i];
       if (!d || !d.id) continue;
       if (!seenIds[d.id]) {
-        seenIds[d.id] = true;
+        seenIds[d.id] = d;
         newIdSet[d.id] = true;
         if (notifyNew && !d.isLocalClass) {
           hasExternalNew = true;
         }
         drops.push(names.cleanLiveDrop(d));
+      } else if (d.isLocalClass) {
+        var existing = seenIds[d.id];
+        if (!existing.isLocalClass) {
+          existing.isLocalClass = true;
+          promoted = true;
+        }
       }
     }
 
-    if (!Object.keys(newIdSet).length) return;
+    if (!promoted && !Object.keys(newIdSet).length) return;
     drops.sort(function (a, b) {
-      return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+      return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) || String(b.id).localeCompare(String(a.id));
     });
     if (drops.length > maxItems) {
       drops.length = maxItems;
     }
 
     seenIds = Object.create(null);
-    drops.forEach(function (item) { seenIds[item.id] = true; });
-    if (!Object.keys(newIdSet).some(function (id) { return seenIds[id]; })) return;
+    drops.forEach(function (item) { seenIds[item.id] = item; });
+    if (!promoted && !Object.keys(newIdSet).some(function (id) { return seenIds[id]; })) return;
     saveLocalDrops();
     render(newIdSet);
 
@@ -164,6 +125,8 @@
     var cfg = window.KiberArena.CONFIG;
     var rarity = cfg.RARITIES[drop.rarity] ? drop.rarity : 'COMMON';
     var visual = window.KiberArena.PRESETS.renderDropVisual(drop.iconKey || 'kiberon-small', drop.itemTitle);
+    var reward = window.KiberArena.PRESETS.DEFAULT_CASES.find(function (c) { return c.id === drop.contractCase; });
+    if (reward) visual = window.KiberArena.PRESETS.renderCaseVisual(reward, true);
     var geoClass = (rarity === 'MYTHIC' || rarity === 'LEGENDARY') ? 'drop-geo-bg is-diamond' : 'drop-geo-bg';
 
     return '<div class="live-card' + (isNew ? ' is-new' : '') + '" data-rarity="' + rarity + '">' +
@@ -181,6 +144,68 @@
     '</div>';
   }
 
+  function updateArrows() {
+    var limit = viewport.scrollWidth - viewport.clientWidth;
+    var start = viewport.scrollLeft <= 1;
+    var end = viewport.scrollLeft >= limit - 1;
+    if (prev.disabled !== start) prev.disabled = start;
+    if (next.disabled !== end) next.disabled = end;
+  }
+
+  function measureTrack() {
+    var available = viewport.clientWidth + prev.offsetWidth + next.offsetWidth;
+    var first = trackEl.firstElementChild;
+    var last = trackEl.lastElementChild;
+    // Ширина содержимого без стрелок, чтобы порог не зависел от их видимости.
+    var scrollable = Boolean(first?.classList.contains('live-card') &&
+      last.offsetLeft - first.offsetLeft + last.offsetWidth + 24 > available + 1);
+    if (prev.hidden === scrollable) {
+      prev.hidden = next.hidden = !scrollable;
+      viewport.classList.toggle('can-drag', scrollable);
+    }
+    updateArrows();
+  }
+
+  function initScrolling() {
+    viewport = trackEl.parentElement;
+    prev = document.getElementById('live-prev');
+    next = document.getElementById('live-next');
+    function step(direction) {
+      var card = trackEl.firstElementChild;
+      var width = card.nextElementSibling ? card.nextElementSibling.offsetLeft - card.offsetLeft : card.offsetWidth;
+      viewport.scrollBy({ left: direction * width,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    }
+    prev.addEventListener('click', function () { step(-1); });
+    next.addEventListener('click', function () { step(1); });
+    viewport.addEventListener('scroll', updateArrows, { passive: true });
+    viewport.addEventListener('dragstart', function (ev) { ev.preventDefault(); });
+    viewport.addEventListener('pointerdown', function (ev) {
+      if (prev.hidden || ev.pointerType !== 'mouse' || ev.button !== 0) return;
+      viewport.setPointerCapture(ev.pointerId);
+      drag = { id: ev.pointerId, x: ev.clientX, left: viewport.scrollLeft };
+      viewport.classList.add('dragging');
+    });
+    viewport.addEventListener('pointermove', function (ev) {
+      if (drag && drag.id === ev.pointerId) viewport.scrollLeft = drag.left + drag.x - ev.clientX;
+    });
+    viewport.addEventListener('lostpointercapture', function () {
+      drag = null;
+      viewport.classList.remove('dragging');
+    });
+    viewport.addEventListener('wheel', function (ev) {
+      if (ev.ctrlKey || ev.shiftKey || ev.deltaX || !ev.deltaY || prev.hidden) return;
+      if (ev.deltaY > 0 ? next.disabled : prev.disabled) return;
+      ev.preventDefault();
+      viewport.scrollLeft += ev.deltaY * (ev.deltaMode === 1 ? 18 : ev.deltaMode === 2 ? viewport.clientWidth : 1);
+    }, { passive: false });
+    if (window.ResizeObserver) {
+      var observer = new ResizeObserver(measureTrack);
+      observer.observe(viewport);
+      observer.observe(trackEl);
+    } else window.addEventListener('resize', measureTrack);
+  }
+
   function render(newIdSet) {
     if (!trackEl) return;
     var topSet = window.KiberArena.CONFIG.TOP_RARITIES;
@@ -193,16 +218,20 @@
     var signature = JSON.stringify([activeFilter, filtered]);
     if (signature === lastRendered) return;
     lastRendered = signature;
-    trackEl.querySelectorAll('[data-copy]').forEach(function (el) { el.remove(); });
-    trackEl.classList.remove('is-moving');
+
     if (filtered.length === 0) {
-      var emptyMsg = activeFilter === 'class'
-        ? 'Откройте первый кейс на этом уроке - дроп сразу появится здесь'
-        : 'Пока нет выпадений по выбранному фильтру';
+      var emptyMsg = activeFilter === 'top' ? 'Пока нет редких наград' :
+        activeFilter === 'class' ? 'Здесь появятся награды класса' : 'Здесь появятся награды и сданные контракты';
       trackEl.innerHTML = '<div class="live-empty">' + emptyMsg + '</div>';
+      measureTrack();
       return;
     }
 
+    // На старте показываем самый свежий дроп. При ручном просмотре удерживаем видимую карточку.
+    var anchor = viewport.scrollLeft > 1 && Array.from(trackEl.children).find(function (card) {
+      return card.offsetLeft + card.offsetWidth > viewport.scrollLeft;
+    });
+    var before = anchor && anchor.offsetLeft;
     var previous = new Map();
     Array.from(trackEl.children).forEach(function (card) { previous.set(card.dataset.dropId, card); });
     filtered.forEach(function (drop, index) {
@@ -217,32 +246,13 @@
       if (trackEl.children[index] !== card) trackEl.insertBefore(card, trackEl.children[index] || null);
     });
     previous.forEach(function (el) { el.remove(); });
-    fitTrack();
-  }
-
-  // Дублируем только видимый хвост. За один проход сдвигаемся на точную длину оригиналов.
-  function fitTrack() {
-    var cards = trackEl.querySelectorAll('[data-drop-id]');
-    if (!cards.length) return;
-    var step = cards[0].offsetWidth + parseFloat(getComputedStyle(trackEl).columnGap);
-    if (!step || !trackEl.parentElement.clientWidth) return;
-    var copies = trackEl.querySelectorAll('[data-copy]');
-    var count = Math.ceil(trackEl.parentElement.clientWidth / step) + 1;
-    for (var i = count; i < copies.length; i++) copies[i].remove();
-    var fragment = document.createDocumentFragment();
-    for (var j = copies.length; j < count; j++) {
-      var clone = cards[j % cards.length].cloneNode(true);
-      clone.removeAttribute('data-drop-id');
-      clone.dataset.copy = '';
-      clone.classList.remove('is-new');
-      clone.setAttribute('aria-hidden', 'true');
-      fragment.appendChild(clone);
-    }
-    trackEl.appendChild(fragment);
-    var distance = step * cards.length;
-    trackEl.style.setProperty('--travel', -distance + 'px');
-    trackEl.style.setProperty('--period', distance / 32 + 's');
-    trackEl.classList.add('is-moving');
+    measureTrack();
+    if (anchor && anchor.isConnected) {
+      var shift = anchor.offsetLeft - before;
+      viewport.scrollLeft += shift;
+      if (drag) drag.left += shift;
+    } else if (!anchor) viewport.scrollLeft = 0;
+    updateArrows();
   }
 
   function updateOnlineBadge() {
@@ -386,6 +396,33 @@
 
   window.KiberArena.Network = { request: request, nextDelay: nextDelay };
 
+  // Сервер пишет тот же приз в комнату (rd-) и выборочно в общую ленту (ld-).
+  // Ждём раскрытия приза и сохраняем только публичные поля, без повторного POST.
+  function applyRoomDrops(records, serverTime, studentName) {
+    var ready = [];
+    var anonymous = window.KiberArena.Storage.getSettings().anonymousLive;
+    records.slice(0, window.KiberArena.CONFIG.LIVE_MAX_ITEMS).forEach(function (item) {
+      if (!item.dropId) return;
+      var id = item.dropId.replace(/^rd-/, 'ld-');
+      if (pendingReveals.has(id) || (seenIds[id] && seenIds[id].isLocalClass)) return;
+      var drop = {
+        id: id, createdAt: item.createdAt, rarity: item.rarity,
+        iconKey: item.iconKey, itemTitle: item.itemTitle, caseName: item.caseName,
+        studentName: anonymous ? names.replacement(id) : names.firstWord(item.displayName || studentName, id),
+        isLocalClass: true
+      };
+      var delay = Math.min(4500, Number(item.revealAt) - (Number(serverTime) || Date.now()));
+      if (delay > 0 && !seenIds[id]) {
+        pendingReveals.add(id);
+        setTimeout(function () {
+          pendingReveals.delete(id);
+          mergeDrops([drop], false);
+        }, delay);
+      } else ready.push(drop);
+    });
+    if (ready.length) mergeDrops(ready, false);
+  }
+
   function applySnapshot(data) {
     if (!data) return;
     if (typeof data.online === 'number' && data.online >= 1) {
@@ -393,7 +430,9 @@
       updateOnlineBadge();
     }
     if (Array.isArray(data.drops)) {
-      var normalized = data.drops.map(function (item) {
+      var normalized = data.drops.filter(function (item) {
+        return item && item.id && !pendingReveals.has(item.id);
+      }).map(function (item) {
         return {
           id: String(item.id),
           rarity: String(item.rarity || 'COMMON'),
@@ -402,7 +441,7 @@
           caseName: String(item.caseName || item.case_name || 'Кейс'),
           iconKey: String(item.iconKey || item.icon_key || 'kiberon-small'),
           createdAt: Number(item.createdAt || item.created_at) || Date.now(),
-          isLocalClass: Boolean(seenIds[item.id] && drops.some(function (x) { return x.id === item.id && x.isLocalClass; }))
+          isLocalClass: false
         };
       });
       mergeDrops(normalized, true);
@@ -479,7 +518,7 @@
         channel.postMessage({
           type: 'drop',
           clientId: clientId,
-          drop: Object.assign({}, dropObj, { isLocalClass: false })
+          drop: dropObj
         });
       } catch (e) {}
     }
@@ -503,9 +542,12 @@
   function setFilter(filterName) {
     if (filterName !== 'all' && filterName !== 'top' && filterName !== 'class') return;
     activeFilter = filterName;
+    trackEl.parentElement.scrollLeft = 0;
     var btns = document.querySelectorAll('[data-live-filter]');
     for (var i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle('active', btns[i].getAttribute('data-live-filter') === activeFilter);
+      var selected = btns[i].getAttribute('data-live-filter') === activeFilter;
+      btns[i].classList.toggle('active', selected);
+      btns[i].setAttribute('aria-pressed', String(selected));
     }
     render(null);
   }
@@ -515,19 +557,15 @@
     trackEl = document.getElementById('live-track');
     onlineEl = document.getElementById('live-online-count');
 
-    var stored = loadLocalDrops();
-    if (stored.length === 0) {
-      stored = createSeedDrops();
-    }
+    initScrolling();
+    var stored = loadLocalDrops().filter(function (d) { return d && d.id && !/^seed-/.test(d.id); });
     for (var i = 0; i < stored.length; i++) {
       if (stored[i] && stored[i].id) {
-        seenIds[stored[i].id] = true;
+        seenIds[stored[i].id] = stored[i];
       }
     }
     drops = stored.filter(function (d) { return d && d.id; }).map(names.cleanLiveDrop);
-    if (window.ResizeObserver) new ResizeObserver(fitTrack).observe(trackEl.parentElement);
-    else window.addEventListener('resize', fitTrack);
-    render(null);
+    setFilter('all');
     updateOnlineBadge();
 
     /* Фильтры Все / Топ / Класс */
@@ -595,10 +633,12 @@
   }
 
   window.KiberArena.Live = {
+    applyRoomDrops: applyRoomDrops,
     applySnapshot: applySnapshot,
     setRoomActive: setRoomActive,
     init: init,
     publishDrop: publishDrop,
+    recordContract: recordContract,
     setFilter: setFilter,
     isRemoteEnabled: isRemoteEnabled,
     buildDropCardHtml: buildDropCardHtml

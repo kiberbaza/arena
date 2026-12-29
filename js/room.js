@@ -34,8 +34,6 @@
   var spotlightTimer = null;
   var projectorConfettiRaf = null;
 
-  /* Таймер контракта на проекторе / ученике */
-  var syncedTimerInterval = null;
 
   function escapeHtml(str) {
     return String(str || '')
@@ -200,14 +198,7 @@
       return apiFetch(action, method, bodyOrParams);
     }
     if (isLocalDemoEnabled()) {
-      function localRequest() {
-        return window.KiberArena.RoomMock.handle(action, method, bodyOrParams);
-      }
-      // Все вкладки RoomMock используют одну запись localStorage.
-      if (navigator.locks && navigator.locks.request) {
-        return navigator.locks.request('kiberarena-local-room', localRequest);
-      }
-      return Promise.resolve().then(localRequest);
+      return window.KiberArena.RoomMock.handle(action, method, bodyOrParams);
     }
     return Promise.reject(new Error('Онлайн-API комнат отключен'));
   }
@@ -269,17 +260,12 @@
     return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
   }
 
-  function formatMMSS(sec) {
-    var s = Math.max(0, Math.floor(sec));
-    var mm = Math.floor(s / 60);
-    var ss = s % 60;
-    return (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss;
-  }
 
   /* ==================== ПЕРЕКЛЮЧЕНИЕ ОБОЛОЧЕК РОЛЕЙ ==================== */
   function setShellVisibility(mode) {
     lastRev = '';
     currentMode = mode;
+    window.KiberArena.Contracts.setRole(mode);
     signatures.clear();
     syncLive();
     document.body.setAttribute('data-arena-mode', mode);
@@ -302,6 +288,7 @@
     if (statsStrip) statsStrip.hidden = !showCore;
     if (arenaMain) arenaMain.hidden = !showCore;
     if (tutorBar) tutorBar.hidden = (mode !== 'tutor');
+    document.getElementById('btn-local-leave').hidden = mode !== 'local' || !isMultiplayerAvailable();
 
     for (var i = 0; i < classroomTabBtns.length; i++) {
       classroomTabBtns[i].hidden = (mode !== 'tutor');
@@ -400,13 +387,16 @@
       if (res.ok) {
         if (params.role === 'tutor' && pendingTutor.size) return;
         names.cleanRoomView(res);
-        window.KiberArena.Live.applySnapshot(res.liveSnapshot);
         var drops = res.myDrops || res.drops || res.recentDrops || [];
-        drops.forEach(function (d) {
+        function describeDrop(d) {
           var meta = catalog.get(d.caseId + '/' + d.itemId);
           if (meta) Object.assign(d, meta);
           else if (!d.itemTitle) d.itemTitle = 'Награда ' + d.itemId;
-        });
+        }
+        drops.forEach(describeDrop);
+        if (res.classDrops) res.classDrops.forEach(describeDrop);
+        window.KiberArena.Live.applyRoomDrops(res.classDrops || drops, res.serverTime, res.me && res.me.displayName);
+        window.KiberArena.Live.applySnapshot(res.liveSnapshot);
       }
       if (params.role === 'student') applyStudentState(res);
       if (params.role === 'tutor') applyTutorState(res);
@@ -433,6 +423,40 @@
   /* ==================== 1. ЭКРАН ВХОДА (ENTRY) ==================== */
   var entryPreviewData = null;
   var entrySelectedPresetName = '';
+
+  function leaveRole() {
+    if (openingGrantId || window.KiberArena.Cases.isSpinning() || window.KiberArena.Wheel.isSpinning()) {
+      toast('Дождись результата и нажми «Выйти» ещё раз.');
+      return;
+    }
+    stopPolling();
+    if (currentMode === 'student') {
+      writeSessionJson(KEYS.STUDENT_SESSION, null);
+      studentSession = studentState = null;
+      try { localStorage.removeItem(KEYS.STUDENT_LAST_NAME); } catch (e) {}
+      document.getElementById('entry-student-name').value = '';
+      document.getElementById('student-pause-overlay').hidden = true;
+      document.getElementById('student-grants-list').replaceChildren();
+      document.getElementById('student-rewards-list').replaceChildren();
+      document.getElementById('student-grants-banner').classList.remove('is-open');
+      document.getElementById('student-grants-count').hidden = true;
+      document.getElementById('student-team-box').replaceChildren();
+      document.getElementById('student-challenge-box').replaceChildren();
+      document.getElementById('student-nick-panel').hidden = true;
+      document.getElementById('student-nick-input').value = '';
+    }
+    // Управление активным уроком можно восстановить только в этой вкладке.
+    tutorSession = tutorState = null;
+    window.KiberArena.Teams.reset();
+    window.KiberArena.Cases.hideOverlay();
+    window.KiberArena.Cases.showShowcase();
+    window.KiberArena.Wheel.hideOverlay();
+    setUrlRole('', '');
+    openEntryScreen('');
+    if (location.protocol === 'file:' && (getUrlParams().role || getUrlParams().room)) {
+      location.replace(buildPageUrl(''));
+    }
+  }
 
   function openEntryScreen(prefillCode) {
     stopPolling();
@@ -461,7 +485,7 @@
 
     if (codeInput) {
       codeInput.value = prefillCode || '';
-      setTimeout(function () { codeInput.focus(); }, 50);
+      if (location.hash !== '#contracts' && !window.matchMedia('(pointer: coarse)').matches) codeInput.focus({ preventScroll: true });
       if (prefillCode && prefillCode.length === 4) {
         fetchRoomPreview(prefillCode);
       } else {
@@ -516,6 +540,12 @@
 
   function fetchRoomPreview(code) {
     if (!isMultiplayerAvailable()) return;
+    if (!entryPreviewData) {
+      var status = document.getElementById('entry-room-status');
+      status.className = 'entry-room-status';
+      status.textContent = 'Ищем комнату...';
+      status.hidden = false;
+    }
     apiRequest('room-preview', 'GET', { roomCode: code })
       .then(function (res) {
         if (currentMode !== 'entry' || document.getElementById('entry-room-code').value !== code) return;
@@ -585,7 +615,7 @@
       .finally(function () {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = 'ВОЙТИ В АРЕНУ';
+          btn.textContent = 'Войти в комнату';
         }
       });
   }
@@ -606,6 +636,7 @@
   }
 
   function switchStudentTab(tabName) {
+    if (tabName === 'contracts') window.KiberArena.Contracts.open();
     var btns = document.querySelectorAll('[data-student-tab]');
     for (var i = 0; i < btns.length; i++) {
       btns[i].classList.toggle('active', btns[i].getAttribute('data-student-tab') === tabName);
@@ -700,7 +731,7 @@
               '<div class="grant-ticket-badge">' + escapeHtml(badgeTxt) + '</div>' +
               '<div class="grant-ticket-name">' + escapeHtml((cObj && cObj.name) || gr.caseId) + '</div>' +
             '</div>' +
-            '<button type="button" class="btn-cta btn-cta-orange grant-open-btn" data-open-grant="' + escapeHtml(gr.grantId) + '" data-grant-case="' + escapeHtml(gr.caseId) + '">ОТКРЫТЬ КЕЙС' +
+            '<button type="button" class="btn-cta btn-cta-orange grant-open-btn" data-open-grant="' + escapeHtml(gr.grantId) + '" data-grant-case="' + escapeHtml(gr.caseId) + '">Открыть кейс' +
             '</button>' +
           '</div>';
         });
@@ -722,7 +753,7 @@
     var drops = studentState.myDrops || [];
     if (rewardsWrap && changed('rewards', drops)) {
       if (drops.length === 0) {
-        rewardsWrap.innerHTML = '<div class="empty-note">Пока нет открытых наград - дождись кейса от тьютора!</div>';
+        rewardsWrap.innerHTML = '<div class="empty-note">Когда откроешь кейс, здесь появятся твои награды.</div>';
       } else {
         rewardsWrap.innerHTML = drops.map(function (d) {
           var statusCls = d.claimed ? 'is-claimed' : 'is-pending';
@@ -770,6 +801,7 @@
         toast(res.error || 'Не удалось открыть кейс. Попробуй еще раз');
         return;
       }
+      if (res.drop) window.KiberArena.Live.applyRoomDrops([res.drop], res.serverTime, studentState.me.displayName);
       studentState.pendingGrants = studentState.pendingGrants.filter(function (g) { return g.grantId !== grantId; });
       lastPendingCount = studentState.pendingGrants.length;
       renderStudentUi();
@@ -839,7 +871,7 @@
       }
       if (changed('team', [myTeam, meId, meReal])) {
         if (!myTeam) {
-          teamWrap.innerHTML = '<div class="empty-note">Команды еще не распределены - дождись запуска «Сражений» у тьютора.</div>';
+          teamWrap.innerHTML = '<div class="empty-note">Когда тьютор соберёт команды, здесь появятся имена ребят из твоей команды.</div>';
         } else {
           teamWrap.innerHTML = '<div class="team-card" style="--team-color:' + escapeHtml(myTeam.color || '#06B6D4') + '">' +
             '<div class="team-card-head"><div class="team-name">' + escapeHtml(myTeam.name) + '</div><span class="team-tag mono">' + escapeHtml(myTeam.tag || 'TEAM') + '</span></div>' +
@@ -851,31 +883,9 @@
         }
     }
 
-    if (chWrap && changed('contract', stage.mode === 'challenge' ? [stage.challenge, stage.timer] : null)) {
-      if (stage.mode === 'challenge' && stage.challenge) {
-        var ch = stage.challenge;
-        var rem = computeSyncedRemaining(stage.timer);
-        chWrap.innerHTML = '<div class="mission-card student-mission-mini">' +
-          '<div class="mission-meta-row">' +
-            '<span class="mission-cat-badge">' + escapeHtml(ch.categoryLabel || 'КОНТРАКТ') + '</span>' +
-            '<span class="mission-reward-badge">' + escapeHtml(ch.reward || '') + '</span>' +
-          '</div>' +
-          '<h3 class="mission-title" style="font-size:22px">' + escapeHtml(ch.title) + '</h3>' +
-          '<p class="mission-desc" style="font-size:14.5px">' + escapeHtml(ch.description) + '</p>' +
-          '<div class="timer-display mono synced-timer-val" data-synced-timer="student" style="font-size:34px">' + formatMMSS(rem) + '</div>' +
-        '</div>';
-      } else {
-        chWrap.innerHTML = '<div class="empty-note">Активного контракта на класс пока нет.</div>';
-      }
+    if (chWrap && changed('contract', stage.contractId)) {
+      window.KiberArena.Contracts.showStage(chWrap, stage.contractId);
     }
-  }
-
-  function computeSyncedRemaining(timerObj) {
-    if (!timerObj) return 0;
-    var base = Number(timerObj.remainingSeconds) || 0;
-    if (!timerObj.running) return base;
-    var elapsed = Math.floor((Date.now() - (Number(timerObj.syncedAt) || Date.now())) / 1000);
-    return Math.max(0, base - Math.max(0, elapsed));
   }
 
   /* ==================== 3. ПУЛЬТ ТЬЮТОРА ==================== */
@@ -912,7 +922,7 @@
     var cityInp = document.getElementById('tutor-profile-city');
     if (nameInp) nameInp.value = tutorProfile.name || '';
     if (cityInp) cityInp.value = tutorProfile.city || '';
-    if (modal) modal.hidden = false;
+    if (!modal.open) modal.showModal();
   }
 
   function saveTutorProfile() {
@@ -926,7 +936,7 @@
     }
     tutorProfile = { name: names.sanitizeDisplayName(nm), city: names.sanitizeDisplayName(cityInp && cityInp.value, '') };
     writeJson(KEYS.TUTOR_PROFILE, tutorProfile);
-    if (modal) modal.hidden = true;
+    modal.close('saved');
     renderTutorBar();
     if (window.KiberArena.Tour && window.KiberArena.Tour.maybeStartAuto) {
       window.KiberArena.Tour.maybeStartAuto('tutor');
@@ -947,8 +957,8 @@
   }
 
   function renderTutorBar() {
+    window.KiberArena.Contracts.updateRoom();
     window.KiberArena.App.updateHeaderAndStats();
-    var createWrap = document.getElementById('tutor-bar-create');
     var activeWrap = document.getElementById('tutor-bar-active');
     var groupSel = document.getElementById('tutor-preset-group-select');
     var tutorNameEl = document.getElementById('tutor-bar-name');
@@ -962,7 +972,7 @@
 
     if (groupSel && !tutorSession && changed('groups', window.KiberArena.Storage.getGroups())) {
       var groups = window.KiberArena.Storage.getGroups();
-      groupSel.innerHTML = '<option value="">Без списка (ручной ввод имени)</option>' +
+      groupSel.innerHTML = '<option value="">Каждый введёт своё имя</option>' +
         groups.map(function (g) {
           return '<option value="' + escapeHtml(g.id) + '">' + escapeHtml(g.name) + ' (' + g.students.length + ')</option>';
         }).join('');
@@ -973,7 +983,6 @@
     var demoBadge = document.getElementById('tutor-demo-badge');
     var spawnBtn = document.getElementById('btn-tutor-spawn-student');
 
-    if (createWrap) createWrap.hidden = hasRoom;
     if (activeWrap) activeWrap.hidden = !hasRoom;
     if (demoBadge) demoBadge.hidden = !demoMode;
     if (spawnBtn) spawnBtn.hidden = !(hasRoom && demoMode);
@@ -1010,11 +1019,12 @@
       }
     }
 
-    var btn = document.getElementById('btn-tutor-create-room');
     var alternate = document.getElementById('btn-classroom-create-now');
-    if (btn.disabled || alternate.disabled) return;
+    if (alternate.disabled) return;
+    var leave = document.getElementById('btn-tutor-leave');
+    leave.disabled = true;
     busy(alternate, true);
-    if (btn) { btn.disabled = true; btn.textContent = 'Создаем...'; }
+    alternate.textContent = 'Создаём комнату...';
 
     apiRequest('room-create', 'POST', {
       tutorName: names.sanitizeDisplayName(tutorProfile.name, 'Тьютор'),
@@ -1028,6 +1038,7 @@
         }
         tutorSession = { roomCode: res.roomCode, tutorToken: res.tutorToken };
         tutorState = { room: res.room, players: [], drops: [], activeCount: 0, liveEligible: false };
+        window.KiberArena.Teams.reset();
         syncLive();
         signatures.clear();
         writeSessionJson(KEYS.TUTOR_SESSION, tutorSession);
@@ -1042,7 +1053,8 @@
       })
       .finally(function () {
         busy(alternate, false);
-        if (btn) { btn.disabled = false; btn.textContent = 'Создать комнату урока'; }
+        alternate.textContent = 'Создать комнату';
+        leave.disabled = false;
       });
   }
 
@@ -1063,6 +1075,8 @@
       return;
     }
     tutorState = res;
+    window.KiberArena.Teams.refreshPreview();
+    window.KiberArena.Contracts.updateRoom();
     if (changed('bar', [getTutorStats().online, res.room.isPaused])) renderTutorBar();
     else window.KiberArena.App.updateHeaderAndStats();
     renderClassroomPanel();
@@ -1113,10 +1127,12 @@
               (pl.pendingCount > 0 ? '<span class="cp-pending mono" title="Нераскрытые кейсы">' + pl.pendingCount + ' кейс.</span>' : '') +
             '</div>' +
             '<div class="cp-actions">' +
-              '<button type="button" class="cp-grant-btn g-basic" data-grant-pl="' + escapeHtml(pl.playerId) + '" data-grant-case="basic" data-pl-name="' + escapeHtml(pl.shortDisplayName) + '">+ Баз</button>' +
-              '<button type="button" class="cp-grant-btn g-gold" data-grant-pl="' + escapeHtml(pl.playerId) + '" data-grant-case="gold" data-pl-name="' + escapeHtml(pl.shortDisplayName) + '">+ Зол</button>' +
-              '<button type="button" class="cp-grant-btn g-team" data-grant-pl="' + escapeHtml(pl.playerId) + '" data-grant-case="team" data-pl-name="' + escapeHtml(pl.shortDisplayName) + '">+ Ком</button>' +
-              '<button type="button" class="cp-grant-btn g-boss" data-grant-pl="' + escapeHtml(pl.playerId) + '" data-grant-case="boss" data-pl-name="' + escapeHtml(pl.shortDisplayName) + '">+ Босс</button>' +
+              window.KiberArena.PRESETS.DEFAULT_CASES.map(function (c) {
+                var label = 'Выдать ' + escapeHtml(c.name);
+                return '<button type="button" class="cp-grant-btn g-' + c.id + '" data-grant-pl="' +
+                  escapeHtml(pl.playerId) + '" data-grant-case="' + c.id + '" data-pl-name="' + escapeHtml(pl.shortDisplayName) +
+                  '" title="' + label + '" aria-label="' + label + '">' + window.KiberArena.PRESETS.renderCaseVisual(c, true) + '</button>';
+              }).join('') +
               '<button type="button" class="btn-ghost-sm cp-rename-btn" data-rename-pl="' + escapeHtml(pl.playerId) + '" data-cur-name="' + escapeHtml(pl.realName) + '" title="Переименовать">Изм.</button>' +
               '<button type="button" class="btn-danger-ghost btn-sm cp-kick-btn" data-kick-pl="' + escapeHtml(pl.playerId) + '" title="Удалить из комнаты">&times;</button>' +
             '</div>' +
@@ -1354,10 +1370,11 @@
 
     var modeChanged = changed('stage-mode', stage.mode);
     if (modeChanged) {
+      delete mainEl.dataset.contractStage;
       signatures.delete('projector-grid');
       signatures.delete('projector-drops');
     }
-    if (!changed('stage', [stage.mode, stage.teams, stage.challenge, stage.timer, stage.winnerName])
+    if (!changed('stage', [stage.mode, stage.teams, stage.contractId, stage.winnerName])
         && stage.mode !== 'lobby' && !mainEl.querySelector('.proj-lobby-layout')) return;
 
     if (stage.mode === 'teams' && Array.isArray(stage.teams) && stage.teams.length > 0) {
@@ -1373,20 +1390,8 @@
       return;
     }
 
-    if (stage.mode === 'challenge' && stage.challenge) {
-      var ch = stage.challenge;
-      var rem = computeSyncedRemaining(stage.timer);
-      mainEl.innerHTML = '<div class="proj-challenge-wrap">' +
-        '<article class="mission-card proj-mission-card">' +
-          '<div class="mission-meta-row">' +
-            '<span class="mission-cat-badge">' + escapeHtml(ch.categoryLabel || 'КОНТРАКТ') + '</span>' +
-            '<span class="mission-age-badge mono">' + escapeHtml((ch.age || '6-14') + ' лет') + '</span>' +
-            '<span class="mission-reward-badge">' + escapeHtml(ch.reward || '') + '</span>' +
-          '</div>' +
-          '<h2 class="mission-title">' + escapeHtml(ch.title) + '</h2>' +
-          '<p class="mission-desc">' + escapeHtml(ch.description) + '</p>' +
-          '<div class="timer-display mono synced-timer-val" data-synced-timer="projector">' + formatMMSS(rem) + '</div>' +
-        '</article></div>';
+    if (stage.mode === 'contract' && stage.contractId) {
+      window.KiberArena.Contracts.showStage(mainEl, stage.contractId);
       return;
     }
 
@@ -1594,7 +1599,7 @@
       codeInput.addEventListener('input', function () {
         var clean = this.value.replace(/\D/g, '').slice(0, 4);
         if (this.value !== clean) this.value = clean;
-        if (clean.length === 4) fetchRoomPreview(clean);
+        if (clean.length === 4) { renderEntryPreview(null, ''); fetchRoomPreview(clean); }
         else renderEntryPreview(null, '');
       });
       codeInput.addEventListener('keydown', function (ev) {
@@ -1644,17 +1649,9 @@
       });
     }
 
-    var stLeave = document.getElementById('btn-student-leave');
-    if (stLeave) {
-      stLeave.addEventListener('click', function () {
-        stopPolling();
-        writeSessionJson(KEYS.STUDENT_SESSION, null);
-        studentSession = null;
-        studentState = null;
-        setUrlRole('', '');
-        openEntryScreen('');
-      });
-    }
+    document.getElementById('btn-student-leave').addEventListener('click', leaveRole);
+    document.getElementById('btn-pause-leave').addEventListener('click', leaveRole);
+    document.getElementById('btn-local-leave').addEventListener('click', leaveRole);
 
     var btnSaveNick = document.getElementById('btn-student-save-nick');
     if (btnSaveNick) {
@@ -1673,14 +1670,27 @@
     }
 
     /* Тьютор */
-    var btnSaveProf = document.getElementById('btn-save-tutor-profile');
-    if (btnSaveProf) btnSaveProf.addEventListener('click', saveTutorProfile);
+    var profile = document.getElementById('tutor-profile-modal');
+    var exit = document.getElementById('tutor-exit-dialog');
+    document.getElementById('btn-tutor-leave').onclick = function () {
+      if (!tutorSession) return leaveRole();
+      exit.returnValue = '';
+      exit.showModal();
+    };
+    exit.onclose = function () {
+      if (exit.returnValue === 'leave') leaveRole();
+    };
+    document.getElementById('btn-close-tutor-profile').onclick = function () { profile.close(); };
+    profile.onclose = function () {
+      if (!tutorProfile.name) leaveRole();
+    };
+    document.getElementById('tutor-profile-form').onsubmit = function (event) {
+      event.preventDefault();
+      saveTutorProfile();
+    };
 
     var btnEditProf = document.getElementById('btn-tutor-edit-profile');
     if (btnEditProf) btnEditProf.addEventListener('click', openTutorProfileModal);
-
-    var btnCreateRoom = document.getElementById('btn-tutor-create-room');
-    if (btnCreateRoom) btnCreateRoom.addEventListener('click', createTutorRoom);
 
     var btnCreateRoomEmpty = document.getElementById('btn-classroom-create-now');
     if (btnCreateRoomEmpty) btnCreateRoomEmpty.addEventListener('click', createTutorRoom);
@@ -1712,7 +1722,7 @@
       btnSpawnStudent.addEventListener('click', function () {
         if (!tutorSession || !tutorSession.roomCode) return;
         var stUrl = buildPageUrl('?role=student&room=' + encodeURIComponent(tutorSession.roomCode));
-        window.open(stUrl, '_blank');
+        window.open(stUrl, '_blank', 'noopener');
       });
     }
 
@@ -1721,7 +1731,7 @@
       btnOpenProj.addEventListener('click', function () {
         if (!tutorSession) return;
         var projUrl = buildPageUrl('?role=projector&room=' + encodeURIComponent(tutorSession.roomCode));
-        window.open(projUrl, '_blank');
+        window.open(projUrl, '_blank', 'noopener');
       });
     }
 
@@ -1761,6 +1771,7 @@
     if (chkRoster) {
       chkRoster.addEventListener('change', function () {
         useRoomRoster = this.checked;
+        window.KiberArena.Teams.reset();
         if (window.KiberArena.Wheel && window.KiberArena.Wheel.refresh) {
           window.KiberArena.Wheel.refresh();
         }
@@ -1777,19 +1788,6 @@
         this.textContent = m ? 'Без звука' : 'Звук';
       });
     }
-
-    /* Ежесекундный тик синхронизированного таймера контракта для ученика и проектора */
-    syncedTimerInterval = setInterval(function () {
-      if (document.hidden) return;
-      if (currentMode === 'student' && studentState && studentState.stage && studentState.stage.timer) {
-        var el = document.querySelector('[data-synced-timer="student"]');
-        if (el && el.textContent !== formatMMSS(computeSyncedRemaining(studentState.stage.timer))) el.textContent = formatMMSS(computeSyncedRemaining(studentState.stage.timer));
-      }
-      if (currentMode === 'projector' && projectorState && projectorState.stage && projectorState.stage.timer) {
-        var pel = document.querySelector('[data-synced-timer="projector"]');
-        if (pel && pel.textContent !== formatMMSS(computeSyncedRemaining(projectorState.stage.timer))) pel.textContent = formatMMSS(computeSyncedRemaining(projectorState.stage.timer));
-      }
-    }, 1000);
 
     document.addEventListener('visibilitychange', function () {
       if (document.hidden && projectorConfettiRaf) {
@@ -1841,6 +1839,10 @@
     var params = getUrlParams();
     var canMultiplayer = isMultiplayerAvailable();
 
+    if (location.hash === '#contracts') {
+      openEntryScreen('');
+      return;
+    }
     if (!canMultiplayer) {
       /* Классический автономный режим 1 ПК (когда ROOM_API_URL пуст и ENABLE_LOCAL_ROOM_DEMO === false) */
       enterLocalMode();
@@ -1897,6 +1899,11 @@
     isLocalDemoEnabled: isLocalDemoEnabled,
     isMultiplayerAvailable: isMultiplayerAvailable,
     getTutorStats: getTutorStats,
+    contractRoom: function () {
+      return isTutorInActiveRoom() ? { code: tutorSession.roomCode, players: getRoomStudents() } : null;
+    },
+    contractSignature: function () { return tutorProfile.name || ''; },
+    refreshRoom: refreshRoom,
     isTutorInActiveRoom: isTutorInActiveRoom,
     shouldUseRoomRoster: shouldUseRoomRoster,
     getRoomStudents: getRoomStudents,

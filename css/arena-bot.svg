@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 470" fill="none">
+  <defs>
+    <pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#6fe8ed"/></pattern>
+    <path id="star" d="M0-21 5-5 20 0 5 5 0 21-5 5-20 0-5-5Z"/>
+    <path id="key" d="M0 10Q0 0 10 0H19Q29 0 29 10V40Q29 49 19 49H10Q0 49 0 40Z"/>
+  </defs>
+  <g transform="rotate(-12 280 235)">
+    <path fill="#116584" d="M24 226 210 50H477L522 93 522 242 338 420H101L24 348Z"/>
+    <path fill="#1584a0" d="M112 143 209 50H477L522 93V158L343 331H138L24 348V226Z"/>
+    <path fill="url(#dots)" opacity=".5" d="M371 50H478L522 94V241L338 420H187ZM24 227 197 63 24 300Z"/>
+    <path stroke="#52cfd7" stroke-width="4" d="M16 207 183 48H252M533 207V247L398 377"/>
+    <path stroke="#67e8e4" stroke-width="12" d="M43 149 108 87M71 145 138 81M429 331 496 266M460 328 506 283"/>
+    <path stroke="#061d34" stroke-width="15" d="M2 276H240M285 101H555M359 348H508"/>
+    <path stroke="#c1fbff" stroke-width="3" d="M63 256H141M410 114H533M30 336H89"/>
+  </g>
+  <g fill="#ffc34c"><use href="#star" x="85" y="106"/><use href="#star" x="474" y="207"/><use href="#star" transform="translate(104 349) scale(.8)"/></g>
+  <g fill="#79ebe6"><use href="#star" transform="translate(399 36) scale(.7)"/><use href="#star" transform="translate(30 173) scale(.6)"/></g>
+  <g stroke="#071a2c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Две ступени арены -->
+    <path fill="#0b273e" d="M78 374 201 328H402L503 359V387L367 448H197L78 406Z"/>
+    <path fill="#26647c" d="M78 374 201 328H402L503 359 364 414H197Z"/>
+    <path d="M94 394 197 430H359L482 380" stroke="#52e4ed" stroke-width="5"/>
+    <ellipse cx="273" cy="374" rx="128" ry="20" fill="#112c40" stroke="none"/>
+    <!-- Бот в защитном комбинезоне -->
+    <path fill="#e69a18" d="M228 242Q136 238 120 275L171 270 146 306Q194 306 237 267Z"/>
+    <path fill="#17344d" d="M190 303 283 304 307 353 260 370 250 336 234 371 184 350Z"/>
+    <path fill="#c1e0e8" d="M222 368Q218 378 208 378H157Q145 372 153 357 166 334 187 344L217 352Z"/>
+    <path fill="#f3fbff" d="M275 344Q256 344 253 362L254 376H321Q338 364 312 349Z"/>
+    <path fill="#23465d" d="M204 224Q170 252 183 310L209 327H284L312 254 276 220Z"/>
+    <path fill="#00b6c7" d="M206 237 278 240 264 304H216Q201 283 206 237Z"/>
+    <path d="M224 266 215 275 224 284M249 266 258 275 249 284M241 263 232 287" stroke="#eefeff" stroke-width="4"/>
+    <path fill="#ffb629" d="M184 217Q181 242 207 250L271 253 304 238 298 215Z"/>
+    <path fill="#eaf7fb" d="M301 246Q357 218 374 286L335 306 292 281Z"/>
+    <!-- Поднятая рука -->
+    <g transform="rotate(-21 139 222)">
+      <path d="M188 287Q127 270 125 219L159 215 199 260Z" fill="#244d67"/>
+      <path d="M111 210H162V237L111 243Z" fill="#ffbe30"/>
+      <rect x="96" y="163" width="75" height="57" rx="20" fill="#9cc5d4"/>
+      <use href="#key" transform="translate(88 129) rotate(-8)" fill="#f2fcff"/>
+      <use href="#key" transform="translate(123 117) rotate(7)" fill="#f2fcff"/>
+      <use href="#key" transform="translate(159 133) rotate(17)" fill="#e0f6ff"/>
+      <path d="M156 214Q178 203 179 181 180 157 164 160 148 161 141 186L133 189" fill="#f9feff"/>
+      <path d="M85 114 75 100M114 100 111 86" stroke="#ffcb46" stroke-width="6"/>
+    </g>
+    <!-- Шлем, антенна и дисплей -->
+    <g transform="rotate(8 282 156)">
+      <path d="M312 86 340 30"/>
+      <circle cx="340" cy="30" r="14" fill="#ffc443"/>
+      <rect x="179" y="123" width="48" height="78" rx="20" fill="#39768a"/>
+      <path fill="#98bfce" d="M197 158Q197 69 271 65H321Q393 65 394 147V175Q394 235 321 236H265Q197 236 197 181Z"/>
+      <path fill="#f1fbff" stroke="none" d="M201 148Q206 70 274 69H311Q372 69 370 143L348 202Q328 231 255 231 201 226 201 178Z"/>
+      <path fill="#163953" d="M209 149Q212 110 252 109H313Q352 109 349 150L347 174Q345 205 309 206H243Q207 206 207 173Z"/>
+      <path d="M220 159Q222 122 259 122H319Q340 122 340 146L337 176Q337 195 312 196H245Q220 196 220 171Z" stroke="none" fill="#071d32"/>
+      <path d="M233 164Q245 144 256 164M295 163Q307 143 319 163" stroke="#4df1f6" stroke-width="9"/>
+      <path d="M264 176Q276 189 288 176" stroke="#6ef4f5" stroke-width="5"/>
+      <path d="M225 177H239M311 177H325" stroke="#fb907a" stroke-width="4"/>
+      <path d="M254 85H291M302 85H309" stroke="#85c8d8" stroke-width="6"/>
+      <rect x="365" y="121" width="48" height="78" rx="20" fill="#176481"/>
+      <rect x="375" y="127" width="38" height="65" rx="16" fill="#33ceda" stroke-width="5"/>
+      <path d="M391 146 385 162H397L392 175" stroke="#f3fcff" stroke-width="5"/>
+    </g>
+  </g>
+  <use href="#star" fill="#fff5c3" x="435" y="254"/>
+</svg>

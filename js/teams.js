@@ -65,14 +65,7 @@
     }
 
     var shuffled = shuffleArray(present);
-    var numTeams = 2;
-    if (mode === 'pairs') {
-      numTeams = Math.max(1, Math.floor(shuffled.length / 2));
-    } else if (mode === 'trios') {
-      numTeams = Math.max(1, Math.round(shuffled.length / 3));
-    } else {
-      numTeams = Math.min(shuffled.length, Math.max(2, Math.min(6, teamCountN)));
-    }
+    var numTeams = teamTotal(shuffled.length);
 
     var themes = shuffleArray(window.KiberArena.PRESETS.TEAM_THEMES);
     var teams = [];
@@ -97,7 +90,7 @@
 
     currentTeams = teams;
     window.KiberArena.Audio.playShuffle();
-    render(true);
+    render();
     syncTeamsToRoom();
   }
 
@@ -107,21 +100,21 @@
     if (!selectedSlot) {
       selectedSlot = { teamIdx: teamIdx, memberIdx: memberIdx };
       swappedPair = null;
-      render(false);
+      render();
       return;
     }
 
     /* Повторный клик по тому же ученику снимает выделение */
     if (selectedSlot.teamIdx === teamIdx && selectedSlot.memberIdx === memberIdx) {
       selectedSlot = null;
-      render(false);
+      render();
       return;
     }
 
     /* Клик внутри той же команды - просто переносим выделение */
     if (selectedSlot.teamIdx === teamIdx) {
       selectedSlot = { teamIdx: teamIdx, memberIdx: memberIdx };
-      render(false);
+      render();
       return;
     }
 
@@ -146,23 +139,44 @@
     selectedSlot = null;
 
     window.KiberArena.Audio.playSwap();
-    render(false);
+    render();
     syncTeamsToRoom();
   }
 
-  function render(animateCascade) {
+  function teamTotal(size) {
+    if (mode === 'pairs') return Math.max(1, Math.floor(size / 2));
+    if (mode === 'trios') return Math.max(1, Math.round(size / 3));
+    return Math.min(size, teamCountN);
+  }
+
+  function refreshPreview() {
+    if (!gridEl || currentTeams.length) return;
+    var players = getSourceStudents();
+    var n = players.length;
+    var count = teamTotal(n);
+    var size = count ? Math.floor(n / count) : 0;
+    var key = JSON.stringify([mode, count, players]);
+    if (gridEl.dataset.preview === key) return;
+    gridEl.dataset.preview = key;
+    var text = n < 2 ? 'Для распределения нужны хотя бы два участника.' :
+      'Команд получится ' + count + '. ' + (count === 1 ? 'Все будут в одной команде.' :
+        'В каждой по ' + size + (n % count ? ' или ' + (size + 1) : '') + ' чел.');
+    gridEl.innerHTML = '<div class="team-empty-state"><div><h2>Участники <span>' + n + '</span></h2>' +
+      '<p role="status">' + text + '</p><ul>' + players.map(function (p) {
+        return '<li>' + escapeHtml(p.name) + '</li>';
+      }).join('') + '</ul></div><img src="assets/cases/case-team.png" alt="Командный кейс"></div>';
+  }
+
+  function render() {
     if (!gridEl) return;
 
-    if (currentTeams.length === 0) {
-      gridEl.innerHTML = '<div class="team-empty-state">Выбери формат и нажми <strong>«Собрать команды»</strong> - ученики автоматически распределятся по игровым отрядам.</div>';
-      return;
-    }
-
+    document.getElementById('teams-swap-hint').hidden = !currentTeams.length;
+    delete gridEl.dataset.preview;
+    if (!currentTeams.length) return refreshPreview();
     var html = '';
     for (var t = 0; t < currentTeams.length; t++) {
       var team = currentTeams[t];
-      var delay = animateCascade ? 'animation-delay:' + (t * 65) + 'ms;' : 'animation:none;';
-      html += '<article class="team-card" style="--team-color:' + escapeHtml(team.color) + ';' + delay + '">' +
+      html += '<article class="team-card" style="--team-color:' + escapeHtml(team.color) + '">' +
         '<div class="team-card-head">' +
           '<div class="team-name">' + escapeHtml(team.name) + '</div>' +
           '<span class="team-tag mono">' + escapeHtml(team.tag) + ' · ' + team.members.length + '</span>' +
@@ -176,7 +190,7 @@
         var cls = 'team-member-btn' + (isSel ? ' is-selected' : '') + (isSwapped ? ' just-swapped' : '');
         html += '<button type="button" class="' + cls + '" data-t-idx="' + t + '" data-m-idx="' + m + '">' +
           '<span>' + escapeHtml(mem.name) + '</span>' +
-          '<span class="mono" style="font-size:11px;opacity:0.55">' + (isSel ? 'выбран' : 'обмен') + '</span>' +
+          '<span class="swap-label">' + (isSel ? 'выбран' : 'обмен') + '</span>' +
         '</button>';
       }
 
@@ -191,12 +205,14 @@
         var ti = parseInt(this.getAttribute('data-t-idx'), 10);
         var mi = parseInt(this.getAttribute('data-m-idx'), 10);
         handleMemberClick(ti, mi);
+        gridEl.querySelector('[data-t-idx="' + ti + '"][data-m-idx="' + mi + '"]')?.focus();
       });
     }
   }
 
   function setMode(nextMode) {
     mode = nextMode;
+    refreshPreview();
     var btns = document.querySelectorAll('[data-team-mode]');
     for (var i = 0; i < btns.length; i++) {
       btns[i].classList.toggle('active', btns[i].getAttribute('data-team-mode') === mode);
@@ -221,20 +237,24 @@
     document.getElementById('btn-team-n-minus').addEventListener('click', function () {
       teamCountN = Math.max(2, teamCountN - 1);
       if (countValEl) countValEl.textContent = String(teamCountN);
+      refreshPreview();
     });
 
     document.getElementById('btn-team-n-plus').addEventListener('click', function () {
       teamCountN = Math.min(6, teamCountN + 1);
       if (countValEl) countValEl.textContent = String(teamCountN);
+      refreshPreview();
     });
 
     document.getElementById('btn-generate-teams').addEventListener('click', generate);
 
-    render(false);
+    render();
   }
 
   window.KiberArena.Teams = {
     init: init,
-    generate: generate
+    generate: generate,
+    refreshPreview: refreshPreview,
+    reset: function () { currentTeams = []; selectedSlot = swappedPair = null; render(); }
   };
 })();

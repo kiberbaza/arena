@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="510" height="384" fill="#d2f3ff">
+  <defs><path id="flake" stroke="#d2f3ff" stroke-width="1.2" stroke-linecap="round" d="M0 -7V7M-6 -3.5 6 3.5M-6 3.5 6 -3.5M-2 -5 0 -3 2 -5M-2 5 0 3 2 5"/></defs>
+  <use href="#flake" transform="translate(74 162) rotate(21)"/>
+  <use href="#flake" transform="translate(294 309) scale(.67)"/>
+  <circle cx="15" cy="30" r="1.8"/><circle cx="98" cy="58" r="1.2"/>
+  <circle cx="192" cy="28" r="2"/><circle cx="457" cy="18" r="1.5"/>
+  <circle cx="332" cy="62" r="2.2"/><circle cx="432" cy="126" r="2.6"/>
+  <circle cx="206" cy="187" r="1.2"/><circle cx="273" cy="139" r="1.7"/>
+  <circle cx="28" cy="262" r="2.3"/><circle cx="119" cy="317" r="1.5"/>
+  <circle cx="157" cy="248" r="1.8"/><circle cx="212" cy="367" r="2.6"/>
+  <circle cx="359" cy="212" r="1.8"/><circle cx="452" cy="287" r="1.5"/>
+  <circle cx="398" cy="359" r="1.9"/><circle cx="492" cy="192" r="1.2"/>
+</svg>
