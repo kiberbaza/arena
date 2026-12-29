@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 180 62">
+  <title>Арену</title>
+  <defs>
+    <linearGradient id="brand" gradientUnits="userSpaceOnUse" x1="20" y1="8" x2="157" y2="53">
+      <stop stop-color="#eaff3c"/>
+      <stop offset=".065" stop-color="#c5ff49"/>
+      <stop offset=".19" stop-color="#00ecbb"/>
+      <stop offset=".34" stop-color="#18cfff"/>
+      <stop offset=".5" stop-color="#9872ff"/>
+      <stop offset=".67" stop-color="#ff59bc"/>
+      <stop offset=".8" stop-color="#ff6c79"/>
+      <stop offset=".93" stop-color="#ffb332"/>
+      <stop offset="1" stop-color="#ffec49"/>
+    </linearGradient>
+    <linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="0" x2="173">
+      <stop stop-color="#0cf5e4"/>
+      <stop offset=".54" stop-color="#4879ff"/>
+      <stop offset="1" stop-color="#fb52ac"/>
+    </linearGradient>
+    <linearGradient id="gloss" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="2" y2="47">
+      <stop stop-color="#fff" stop-opacity=".45"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#340078" stop-opacity=".18"/>
+    </linearGradient>
+    <path id="letters" fill-rule="evenodd" d="
+      M5 48 13 34 4 33 10 26 18 26 30 5 41 4 41 46 32 47 32 36 22 35 15 48Z
+      M26 26 32 27 33 15Z
+      M44 51 52 13 65 12 Q79 11 75 24 Q72 36 56 36 L53 50Z
+      M58 29 Q66 29 67 23 Q68 19 60 20Z
+      M74 44 81 11 104 9 102 16 88 17 87 22 100 21 98 28 85 29 84 36 99 35 97 42Z
+      M102 41 109 10 117 9 114 21 123 20 126 8 134 7 127 40 119 41 122 27 112 28 110 40Z
+      M138 8 147 7 151 22 163 6 174 5 151 36 Q145 45 132 44 L134 36 Q143 36 145 30Z"/>
+    <path id="star" d="M0-6 1.4-1.6 5 0 1.4 1.3 0 6-1.4 1.3-5 0-1.4-1.6Z"/>
+  </defs>
+  <g stroke-linejoin="round">
+    <use xlink:href="#letters" transform="translate(2 5)" fill="#191140" stroke="url(#rim)" stroke-width="5"/>
+    <use xlink:href="#letters" transform="translate(2 4)" fill="#281354" stroke="#120e38" stroke-width="4.3"/>
+    <use xlink:href="#letters" transform="translate(1 2)" fill="#41308e" stroke="#23184d" stroke-width="3"/>
+    <use xlink:href="#letters" fill="url(#brand)" stroke="#0d143b" stroke-width="4" paint-order="stroke"/>
+    <use xlink:href="#letters" fill="url(#gloss)" stroke="#fff" stroke-opacity=".46" stroke-width=".75"/>
+  </g>
+  <g fill="#fff">
+    <use xlink:href="#star" transform="translate(37 31)"/>
+    <use xlink:href="#star" transform="translate(53 19) scale(.8)"/>
+    <use xlink:href="#star" transform="translate(158 18) scale(.86)"/>
+    <path d="m19 27 11-21 7-.5-6 1.5ZM82 12l18-1.5-17 3-2 6ZM126 10l5-1-4 2-3 9Z" opacity=".8"/>
+    <circle cx="23" cy="31" r="1.3"/>
+    <circle cx="106" cy="36" r="1.2"/>
+    <circle cx="145" cy="13" r="1.1"/>
+  </g>
+</svg>

@@ -611,7 +611,18 @@ body:has(#entry-login:not([hidden])):has(.entry-shell:not([hidden])) .winter-sno
 #entry-shell .entry-center-wrap { display:flex; justify-content:start; max-width:1320px; padding:32px clamp(4px,3vw,60px) 50px; }
 .entry-card { max-width:clamp(380px,33vw,472px); gap:10px; }
 .entry-title { font-size:clamp(48px,4.35vw,68px); font-weight:850; letter-spacing:-.05em; }
-.entry-title span { color:var(--frost); }
+.entry-title span {
+  display:inline-block;
+  width:3.34em;
+  height:1.15em;
+  overflow:hidden;
+  vertical-align:-.28em;
+  background:url("arena-word.svg") center / contain no-repeat;
+  color:transparent;
+}
+@media (forced-colors:active), print {
+  .entry-title span { display:inline; color:inherit; background:none; }
+}
 .entry-card .entry-sub { font-size:clamp(16px,1.3vw,19px); margin-bottom:16px; }
 .entry-field-label { font-size:15px; }
 .entry-center-wrap .arena-art {
