@@ -18,7 +18,7 @@
 
   function toast(message) {
     var stack = document.getElementById('toast-stack');
-    if (!stack) return;
+    if (!stack || (stack.lastElementChild && stack.lastElementChild.textContent === message)) return;
     var el = document.createElement('div');
     el.className = 'toast-item';
     el.textContent = message;
@@ -177,6 +177,9 @@
     var dockMute = document.getElementById('dock-mute-btn');
 
     if (btn) btn.classList.toggle('is-muted', muted);
+    var studentMute = document.getElementById('btn-student-mute');
+    studentMute.setAttribute('aria-pressed', String(!muted));
+    studentMute.title = muted ? 'Включить звук' : 'Выключить звук';
     if (slider) slider.value = String(volPct);
     if (valEl) valEl.textContent = volPct + '%';
     if (dockMute) dockMute.textContent = muted ? 'Без звука' : 'Звук';
@@ -473,16 +476,12 @@
     document.addEventListener('click', closeAllPopovers);
 
     /* Звук */
-    document.getElementById('btn-sound-toggle').addEventListener('click', function () {
-      audio.unlock();
-      audio.setMuted(!audio.isMuted());
-      updateSoundUi();
-    });
-
-    document.getElementById('dock-mute-btn').addEventListener('click', function () {
-      audio.unlock();
-      audio.setMuted(!audio.isMuted());
-      updateSoundUi();
+    ['btn-sound-toggle', 'dock-mute-btn', 'btn-student-mute'].forEach(function (id) {
+      document.getElementById(id).addEventListener('click', function () {
+        audio.unlock();
+        audio.setMuted(!audio.isMuted());
+        updateSoundUi();
+      });
     });
 
     document.getElementById('volume-slider').addEventListener('input', function () {

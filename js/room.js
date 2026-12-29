@@ -458,6 +458,17 @@
     }
   }
 
+  // Одно поле для клавиатуры, вставки и экранного диктора.
+  function highlightDigits(input) {
+    var start = input.selectionStart;
+    var end = input.selectionEnd;
+    input.parentNode.querySelectorAll('span').forEach(function (slot, i) {
+      slot.textContent = input.value[i] || '';
+      slot.classList.toggle('current', start === end && i === Math.min(start, 3));
+      slot.classList.toggle('selected', start <= i && i < end);
+    });
+  }
+
   function openEntryScreen(prefillCode) {
     stopPolling();
     setShellVisibility('entry');
@@ -485,6 +496,7 @@
 
     if (codeInput) {
       codeInput.value = prefillCode || '';
+      highlightDigits(codeInput);
       if (location.hash !== '#contracts' && !window.matchMedia('(pointer: coarse)').matches) codeInput.focus({ preventScroll: true });
       if (prefillCode && prefillCode.length === 4) {
         fetchRoomPreview(prefillCode);
@@ -588,7 +600,7 @@
 
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'ВХОДИМ...';
+      btn.textContent = 'Входим…';
     }
 
     apiRequest('room-join', 'POST', { roomCode: code, realName: names.firstWord(chosenName) })
@@ -639,7 +651,9 @@
     if (tabName === 'contracts') window.KiberArena.Contracts.open();
     var btns = document.querySelectorAll('[data-student-tab]');
     for (var i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle('active', btns[i].getAttribute('data-student-tab') === tabName);
+      var selected = btns[i].getAttribute('data-student-tab') === tabName;
+      btns[i].classList.toggle('active', selected);
+      btns[i].setAttribute('aria-pressed', String(selected));
     }
     var panels = document.querySelectorAll('[data-student-panel]');
     for (var j = 0; j < panels.length; j++) {
@@ -984,6 +998,7 @@
     var spawnBtn = document.getElementById('btn-tutor-spawn-student');
 
     if (activeWrap) activeWrap.hidden = !hasRoom;
+    if (!hasRoom) document.getElementById('btn-lesson-options').setAttribute('aria-expanded', 'false');
     if (demoBadge) demoBadge.hidden = !demoMode;
     if (spawnBtn) spawnBtn.hidden = !(hasRoom && demoMode);
 
@@ -1596,9 +1611,14 @@
     /* Вход */
     var codeInput = document.getElementById('entry-room-code');
     if (codeInput) {
+      ['focus', 'keyup', 'click', 'select', 'selectionchange'].forEach(function (evt) {
+        codeInput.addEventListener(evt, function () { highlightDigits(codeInput); });
+      });
+      highlightDigits(codeInput);
       codeInput.addEventListener('input', function () {
         var clean = this.value.replace(/\D/g, '').slice(0, 4);
         if (this.value !== clean) this.value = clean;
+        highlightDigits(this);
         if (clean.length === 4) { renderEntryPreview(null, ''); fetchRoomPreview(clean); }
         else renderEntryPreview(null, '');
       });
@@ -1639,15 +1659,10 @@
       });
     }
 
-    var stMute = document.getElementById('btn-student-mute');
-    if (stMute) {
-      stMute.addEventListener('click', function () {
-        var a = window.KiberArena.Audio;
-        a.unlock();
-        var m = a.setMuted(!a.isMuted());
-        this.textContent = m ? 'Без звука' : 'Звук';
-      });
-    }
+    var options = document.getElementById('btn-lesson-options');
+    options.addEventListener('click', function () {
+      options.setAttribute('aria-expanded', String(options.getAttribute('aria-expanded') !== 'true'));
+    });
 
     document.getElementById('btn-student-leave').addEventListener('click', leaveRole);
     document.getElementById('btn-pause-leave').addEventListener('click', leaveRole);

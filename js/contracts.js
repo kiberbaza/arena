@@ -120,7 +120,7 @@
   function card(item) {
     const c = reward(item);
     return '<button class="cb-card" type="button" data-contract="' + escape(item.id) +
-      '" data-case="' + c.id + '" aria-haspopup="dialog">' +
+      '" data-case="' + c.id + '" data-subject="' + escape(item.category) + '" aria-haspopup="dialog">' +
       '<span class="cb-overline"><b class="mono">' + escape(item.id) + '</b>' + escape(item.tools.join(' / ')) + '</span>' +
       '<strong>' + escape(item.title) + '</strong>' + meta(item) +
       '<span class="cb-reward"><span aria-hidden="true" class="cb-art">' + arena.PRESETS.renderCaseVisual(c, true) +
@@ -536,6 +536,18 @@
     };
     $('query').oninput = $('tool').onchange = $('tier').onchange = render;
     $('reset').onclick = reset;
+    if ('IntersectionObserver' in window) {
+      const up = $('up');
+      const filters = $('categories');
+      const observer = new IntersectionObserver(([entry]) => {
+        up.hidden = entry.isIntersecting || entry.boundingClientRect.bottom >= 0;
+      }, { rootMargin: '220px 0px 0px' });
+      observer.observe(filters);
+      up.onclick = () => {
+        filters.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+        filters.scrollIntoView({ block: 'start' });
+      };
+    }
     $('results').onclick = event => {
       const button = event.target.closest('button');
       if (!button) return;
